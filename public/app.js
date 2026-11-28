@@ -308,6 +308,7 @@ const NAV = {
   ],
   Admin: [
     ['users', 'Users', 'list'],
+    ['allClasses', 'Classes', 'book'],
     ['profile', 'Profile', 'user']
   ]
 };
@@ -1153,6 +1154,31 @@ const usersView = () => `
   <section class="panel" id="userList">${userRows()}</section>
 `;
 
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+const allClassesView = () => `
+  <header class="page-head">
+    <div>
+      <h1>Classes</h1>
+      <p class="sub">Every professor's class and who's in it.</p>
+    </div>
+  </header>
+
+  <section class="panel">
+    ${db.classes.length ? db.classes.map(c => {
+      const t = user(c.teacherId);
+      return `
+      <div class="user-row">
+        <div class="info">
+          ${esc(c.name)}${c.group ? ` · Group ${esc(c.group)}` : ''}
+          <small>${t ? esc(displayName(t)) + (t.active ? '' : ' (deactivated)') : 'No teacher'}${c.schedule ? ' · ' + esc(c.schedule) : ''}</small>
+        </div>
+        <span class="count">${plural(c.students, 'student')}${c.invites ? ` · ${c.invites} invited` : ''}${c.requests ? ` · ${plural(c.requests, 'request')}` : ''}</span>
+      </div>`;
+    }).join('') : '<p class="empty">No classes yet.</p>'}
+  </section>
+`;
+
 const ACCENTS = ['#5b4785', '#4a4fa8', '#3d5ab0', '#6a3fa6', '#7b3d9c', '#8c4a94'];
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 
@@ -1211,6 +1237,7 @@ const PAGES = {
   classDetail: classDetailView,
   attendance: attendanceView,
   users: usersView,
+  allClasses: allClassesView,
   profile: profileView
 };
 
@@ -1642,7 +1669,7 @@ const refresh = async () => {
     if (first) {
       const [view, id] = location.hash.slice(1).split('/');
       const admin = data.user.role === 'Admin';
-      const ok = view in PAGES && (admin ? NAV.Admin.some(n => n[0] === view) : view !== 'users')
+      const ok = view in PAGES && (admin ? NAV.Admin.some(n => n[0] === view) : !['users', 'allClasses'].includes(view))
         && (view !== 'detail' || assignment(id)) && (view !== 'classDetail' || klass(id));
       state.view = ok ? view : admin ? 'users' : 'home';
       if (view === 'detail') state.selected = +id;

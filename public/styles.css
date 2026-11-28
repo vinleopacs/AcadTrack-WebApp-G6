@@ -757,6 +757,10 @@ main {
   color: var(--muted);
 }
 
+.user-row .count {
+  color: var(--muted);
+}
+
 .overlay {
   position: fixed;
   inset: 0;

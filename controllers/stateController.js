@@ -13,6 +13,7 @@ const getState = async (req, res) => {
 
   if (me.role === 'Admin') {
     db.users = (await users.list()).map(users.publicUser);
+    db.classes = await classes.overview();
   } else {
     if (me.role === 'Student') {
       if (process.env.DEMO_MODE === 'true') {

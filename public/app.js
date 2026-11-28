@@ -72,6 +72,9 @@ const state = {
   modal: null,
   query: '',
   filter: '',
+  userQuery: '',
+  userRole: '',
+  userStatus: '',
   order: 'soon',
   seen: null
 };
@@ -1097,6 +1100,26 @@ const homeView = () => {
     </div>`;
 };
 
+const userRows = () => {
+  const q = state.userQuery.toLowerCase();
+  const list = db.users.filter(u =>
+    (!q || `${u.name} ${u.email}`.toLowerCase().includes(q)) &&
+    (!state.userRole || u.role === state.userRole) &&
+    (!state.userStatus || (state.userStatus === 'Active') === !!u.active));
+
+  return list.length ? list.map(u => `
+      <div class="user-row">
+        <div class="info">
+          ${esc(u.name)}
+          <small>${esc(u.email)}</small>
+        </div>
+        <span class="role">${u.role}</span>
+        ${u.id === state.user.id ? '' : `<button class="btn" data-action="openSetRole" data-id="${u.id}">Change role</button>`}
+        ${u.role === 'Admin' ? '' : `<button class="btn" data-action="openSetPassword" data-id="${u.id}">Set password</button>`}
+        ${u.id === state.user.id ? '' : `<button class="btn" data-action="toggleUser" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>`}
+      </div>`).join('') : '<p class="empty">No users found.</p>';
+};
+
 const usersView = () => `
   <header class="page-head">
     <div>
@@ -1110,19 +1133,24 @@ const usersView = () => `
     </div>
   </header>
 
-  <section class="panel">
-    ${db.users.map(u => `
-      <div class="user-row">
-        <div class="info">
-          ${esc(u.name)}
-          <small>${esc(u.email)}</small>
-        </div>
-        <span class="role">${u.role}</span>
-        ${u.id === state.user.id ? '' : `<button class="btn" data-action="openSetRole" data-id="${u.id}">Change role</button>`}
-        ${u.role === 'Admin' ? '' : `<button class="btn" data-action="openSetPassword" data-id="${u.id}">Set password</button>`}
-        ${u.id === state.user.id ? '' : `<button class="btn" data-action="toggleUser" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>`}
-      </div>`).join('')}
-  </section>
+  <div class="toolbar">
+    <label class="search">
+      ${icon('search', 18)}
+      <input id="userQuery" placeholder="Search name or email" value="${esc(state.userQuery)}">
+    </label>
+
+    <select id="userRole">
+      <option value="">All roles</option>
+      ${['Student', 'Teacher', 'Admin'].map(r => `<option ${state.userRole === r ? 'selected' : ''}>${r}</option>`).join('')}
+    </select>
+
+    <select id="userStatus">
+      <option value="">All accounts</option>
+      ${['Active', 'Deactivated'].map(r => `<option ${state.userStatus === r ? 'selected' : ''}>${r}</option>`).join('')}
+    </select>
+  </div>
+
+  <section class="panel" id="userList">${userRows()}</section>
 `;
 
 const ACCENTS = ['#5b4785', '#4a4fa8', '#3d5ab0', '#6a3fa6', '#7b3d9c', '#8c4a94'];
@@ -2111,6 +2139,12 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'userQuery') {
+    state.userQuery = e.target.value;
+    document.getElementById('userList').innerHTML = userRows();
+    return;
+  }
+
   if (e.target.id !== 'query') return;
 
   state.query = e.target.value;
@@ -2192,7 +2226,9 @@ document.addEventListener('change', e => {
     return;
   }
 
-  if (e.target.id === 'filter') {
+  if (e.target.id === 'userRole' || e.target.id === 'userStatus') {
+    state[e.target.id] = e.target.value;
+  } else if (e.target.id === 'filter') {
     state.filter = e.target.value;
   } else if (e.target.id === 'order') {
     state.order = e.target.value;

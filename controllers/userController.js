@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const users = require('../models/users');
+const classes = require('../models/classes');
 const notifications = require('../models/notifications');
 const { invalid, forbidden, notFound, required } = require('../utils/errors');
 const { deadlineReminders } = require('../utils/reminders');
@@ -29,6 +30,23 @@ const setPassword = async (req, res) => {
   const password = String(req.body.password || '');
   if (password.length < 8) throw invalid('Password must be at least 8 characters.');
   await users.setPassword(req.params.id, await bcrypt.hash(password, 10));
+  res.json({ ok: true });
+};
+
+const setRole = async (req, res) => {
+  const role = req.body.role;
+  const u = await users.findById(req.params.id);
+
+  if (!u) throw notFound('User not found.');
+  if (!ROLES.includes(role)) throw invalid('Choose a role.');
+  if (u.id === req.user.id) throw forbidden('You cannot change your own role.');
+
+  if (u.role === 'Teacher' && role !== 'Teacher') {
+    const n = await classes.countForTeacher(u.id);
+    if (n) throw invalid(`${u.name} still handles ${n} class${n === 1 ? '' : 'es'}. Move them to another teacher first.`);
+  }
+
+  await users.setRole(u.id, role);
   res.json({ ok: true });
 };
 
@@ -68,4 +86,4 @@ const runReminders = async (req, res) => {
   res.json({ sent: await deadlineReminders() });
 };
 
-module.exports = { create, setPassword, toggle, updateLook, setPhoto, photo, readNotification, runReminders };
+module.exports = { create, setPassword, setRole, toggle, updateLook, setPhoto, photo, readNotification, runReminders };

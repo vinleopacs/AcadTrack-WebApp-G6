@@ -48,6 +48,9 @@ const setResetToken = (id, hash) =>
 
 const findByResetToken = async hash => map(await one(`${SELECT} AND u.RESET_HASH = $1 AND u.RESET_EXPIRES > now()`, [hash]));
 
+const setRole = (id, role) =>
+  query('UPDATE MST_USERS SET ROLE_ID = (SELECT ROLE_ID FROM MST_ROLES WHERE ROLE_NAME = $2), UPDATE_DATE = now() WHERE USER_ID = $1', [id, role]);
+
 const toggle = id =>
   query('UPDATE MST_USERS SET IS_ACTIVE = 1 - IS_ACTIVE, UPDATE_DATE = now() WHERE USER_ID = $1', [id]);
 
@@ -63,4 +66,4 @@ const countAdmins = async () => +(await one(`
   SELECT COUNT(*) AS n FROM MST_USERS u JOIN MST_ROLES r ON r.ROLE_ID = u.ROLE_ID
   WHERE u.DEL_FLG = 0 AND r.ROLE_NAME = 'Admin'`)).n;
 
-module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, toggle, avatar, setAvatar, setLook, countAdmins, publicUser };
+module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, setRole, toggle, avatar, setAvatar, setLook, countAdmins, publicUser };

@@ -38,6 +38,8 @@ const forStudent = async id => (await many(`
   SELECT c.* FROM MST_CLASS c JOIN TBL_ENROLLMENT e ON e.CLASS_ID = c.CLASS_ID
   WHERE e.STUDENT_ID = $1 AND e.DEL_FLG = 0 AND c.DEL_FLG = 0 ORDER BY c.CODE`, [id])).map(map);
 
+const countForTeacher = async id => +(await one('SELECT COUNT(*) AS n FROM MST_CLASS WHERE TEACHER_ID = $1 AND DEL_FLG = 0', [id])).n;
+
 const byJoinCode = async code => map(await one('SELECT * FROM MST_CLASS WHERE JOIN_CODE = $1 AND DEL_FLG = 0', [code]));
 
 const byCodeGroup = async (code, group, teacher) => map(await one(`
@@ -129,6 +131,6 @@ const enrollments = async classIds => (classIds.length
   : []);
 
 module.exports = {
-  byId, forTeacher, forStudent, byJoinCode, byCodeGroup, demo, joinCodeTaken,
+  byId, forTeacher, forStudent, countForTeacher, byJoinCode, byCodeGroup, demo, joinCodeTaken,
   create, update, edit, softDelete, unenroll, uninvite, request, hasRequest, dropRequest, requests, requestedBy, isInvited, setTimes, enroll, dropSchedule, invite, invitesFor, clearInvites, pending, isEnrolled, studentIds, enrollments, forClient
 };

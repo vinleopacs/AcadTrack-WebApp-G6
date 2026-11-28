@@ -1118,6 +1118,7 @@ const usersView = () => `
           <small>${esc(u.email)}</small>
         </div>
         <span class="role">${u.role}</span>
+        ${u.id === state.user.id ? '' : `<button class="btn" data-action="openSetRole" data-id="${u.id}">Change role</button>`}
         ${u.role === 'Admin' ? '' : `<button class="btn" data-action="openSetPassword" data-id="${u.id}">Set password</button>`}
         ${u.id === state.user.id ? '' : `<button class="btn" data-action="toggleUser" data-id="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button>`}
       </div>`).join('')}
@@ -1430,6 +1431,20 @@ const modalHtml = () => {
         `<p class="modal-text">${esc(user(state.selected).name)} · ${esc(user(state.selected).email)}</p>
          ${field('newPassword', 'New password', { type: 'password', placeholder: 'At least 8 characters', max: 72 })}`,
         CANCEL + '<button class="btn primary" data-action="savePassword">Save</button>'
+      );
+
+    case 'setRole':
+      return modal(
+        'Change role',
+        `<p class="modal-text">${esc(user(state.selected).name)} · ${esc(user(state.selected).email)}</p>
+         <label class="field">
+           <span>Role</span>
+           <select id="role">
+             ${['Student', 'Teacher', 'Admin'].map(r => `<option ${user(state.selected).role === r ? 'selected' : ''}>${r}</option>`).join('')}
+           </select>
+         </label>
+         <p class="modal-hint">Teachers create classes and post materials. Admins manage accounts.</p>`,
+        CANCEL + '<button class="btn primary" data-action="saveRole">Save</button>'
       );
 
     case 'attendance':
@@ -2019,6 +2034,17 @@ const actions = {
     toast('Password saved');
   },
 
+  openSetRole(id) {
+    state.selected = +id;
+    state.modal = 'setRole';
+  },
+
+  async saveRole() {
+    await api('POST', `/users/${state.selected}/role`, { role: value('role') });
+    state.modal = null;
+    toast('Role updated');
+  },
+
   async toggleUser(id) {
     await api('POST', `/users/${id}/toggle`, {});
   },
@@ -2046,7 +2072,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword'];
+const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole'];
 
 let running = false;
 

@@ -139,6 +139,7 @@ const setTeacher = async (req, res) => {
   if (t.id === c.teacherId) return res.json({ ok: true });
 
   await classes.setTeacher(c.id, t.id, t.name);
+  if (c.archived) return res.json({ ok: true });
 
   const label = `${c.name}${c.group ? ` · Group ${c.group}` : ''}`;
   await notifications.createMany([
@@ -148,6 +149,18 @@ const setTeacher = async (req, res) => {
     }))
   ]);
 
+  res.json({ ok: true });
+};
+
+const archive = async (req, res) => {
+  const c = await classes.byId(req.params.id);
+  if (!c || !c.teacherId) throw notFound('Class not found.');
+
+  if (!req.body.archived && await classes.byCodeGroup(c.code, c.group, true)) {
+    throw invalid('Another class with this course and group is active. Archive that one first.');
+  }
+
+  await classes.setArchived(c.id, req.body.archived ? 1 : 0);
   res.json({ ok: true });
 };
 
@@ -277,4 +290,4 @@ const claimInvites = async user => {
   await classes.clearInvites(user.email);
 };
 
-module.exports = { create, update, remove, setTeacher, approve: answerRequest(true), decline: answerRequest(false), removeStudent, removeInvite, join, roster, claimInvites, studyLoad, demoTimes, enrollStudent, ownClass };
+module.exports = { create, update, remove, setTeacher, archive, approve: answerRequest(true), decline: answerRequest(false), removeStudent, removeInvite, join, roster, claimInvites, studyLoad, demoTimes, enrollStudent, ownClass };

@@ -1156,29 +1156,41 @@ const usersView = () => `
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-const allClassesView = () => `
-  <header class="page-head">
-    <div>
-      <h1>Classes</h1>
-      <p class="sub">Every professor's class and who's in it.</p>
-    </div>
-  </header>
+const adminClassRow = c => {
+  const t = user(c.teacherId);
+  return `
+    <div class="user-row">
+      <div class="info">
+        ${esc(c.name)}${c.group ? ` · Group ${esc(c.group)}` : ''}
+        <small>${t ? esc(displayName(t)) + (t.active ? '' : ' (deactivated)') : 'No teacher'}${c.schedule ? ' · ' + esc(c.schedule) : ''}</small>
+      </div>
+      <span class="count">${plural(c.students, 'student')}${c.invites ? ` · ${c.invites} invited` : ''}${c.requests ? ` · ${plural(c.requests, 'request')}` : ''}</span>
+      <button class="btn" data-action="openSetTeacher" data-id="${c.id}">Change teacher</button>
+      <button class="btn" data-action="${c.archived ? 'restoreClass' : 'archiveClass'}" data-id="${c.id}">${c.archived ? 'Restore' : 'Archive'}</button>
+    </div>`;
+};
 
-  <section class="panel">
-    ${db.classes.length ? db.classes.map(c => {
-      const t = user(c.teacherId);
-      return `
-      <div class="user-row">
-        <div class="info">
-          ${esc(c.name)}${c.group ? ` · Group ${esc(c.group)}` : ''}
-          <small>${t ? esc(displayName(t)) + (t.active ? '' : ' (deactivated)') : 'No teacher'}${c.schedule ? ' · ' + esc(c.schedule) : ''}</small>
-        </div>
-        <span class="count">${plural(c.students, 'student')}${c.invites ? ` · ${c.invites} invited` : ''}${c.requests ? ` · ${plural(c.requests, 'request')}` : ''}</span>
-        <button class="btn" data-action="openSetTeacher" data-id="${c.id}">Change teacher</button>
-      </div>`;
-    }).join('') : '<p class="empty">No classes yet.</p>'}
-  </section>
-`;
+const allClassesView = () => {
+  const active = db.classes.filter(c => !c.archived);
+  const archived = db.classes.filter(c => c.archived);
+
+  return `
+    <header class="page-head">
+      <div>
+        <h1>Classes</h1>
+        <p class="sub">Every professor's class and who's in it.</p>
+      </div>
+    </header>
+
+    <section class="panel">
+      ${active.length ? active.map(adminClassRow).join('') : '<p class="empty">No active classes.</p>'}
+    </section>
+
+    ${archived.length ? `
+      <div class="group-label">Archived</div>
+      <section class="panel">${archived.map(adminClassRow).join('')}</section>` : ''}
+  `;
+};
 
 const ACCENTS = ['#5b4785', '#4a4fa8', '#3d5ab0', '#6a3fa6', '#7b3d9c', '#8c4a94'];
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
@@ -2127,6 +2139,17 @@ const actions = {
     await api('POST', `/classes/${state.selectedClass}/teacher`, { teacherId: +value('teacherId') });
     state.modal = null;
     toast('Teacher updated');
+  },
+
+  async archiveClass(id) {
+    if (!confirm('Archive this class? Its teacher and students will stop seeing it and its reminders.')) return;
+    await api('POST', `/classes/${id}/archive`, { archived: true });
+    toast('Class archived');
+  },
+
+  async restoreClass(id) {
+    await api('POST', `/classes/${id}/archive`, { archived: false });
+    toast('Class restored');
   },
 
   async toggleUser(id) {

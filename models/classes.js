@@ -19,6 +19,7 @@ const map = r => {
     end: r.end_min,
     room: r.room,
     isDemo: r.is_demo,
+    archived: r.archived,
     color: r.color
   };
   c.schedule = c.days ? `${c.dayText}, ${fmtMin(c.start)} – ${fmtMin(c.end)}${c.room ? ' · ' + c.room : ''}` : '';
@@ -32,26 +33,26 @@ const forClient = c => {
 
 const byId = async id => map(await one('SELECT * FROM MST_CLASS WHERE CLASS_ID = $1 AND DEL_FLG = 0', [id]));
 
-const forTeacher = async id => (await many('SELECT * FROM MST_CLASS WHERE TEACHER_ID = $1 AND DEL_FLG = 0 ORDER BY CODE', [id])).map(map);
+const forTeacher = async id => (await many('SELECT * FROM MST_CLASS WHERE TEACHER_ID = $1 AND DEL_FLG = 0 AND ARCHIVED = 0 ORDER BY CODE', [id])).map(map);
 
 const forStudent = async id => (await many(`
   SELECT c.* FROM MST_CLASS c JOIN TBL_ENROLLMENT e ON e.CLASS_ID = c.CLASS_ID
-  WHERE e.STUDENT_ID = $1 AND e.DEL_FLG = 0 AND c.DEL_FLG = 0 ORDER BY c.CODE`, [id])).map(map);
+  WHERE e.STUDENT_ID = $1 AND e.DEL_FLG = 0 AND c.DEL_FLG = 0 AND c.ARCHIVED = 0 ORDER BY c.CODE`, [id])).map(map);
 
-const countForTeacher = async id => +(await one('SELECT COUNT(*) AS n FROM MST_CLASS WHERE TEACHER_ID = $1 AND DEL_FLG = 0', [id])).n;
+const countForTeacher = async id => +(await one('SELECT COUNT(*) AS n FROM MST_CLASS WHERE TEACHER_ID = $1 AND DEL_FLG = 0 AND ARCHIVED = 0', [id])).n;
 
 const overview = async () => (await many(`
   SELECT c.*,
     (SELECT COUNT(*) FROM TBL_ENROLLMENT e WHERE e.CLASS_ID = c.CLASS_ID AND e.DEL_FLG = 0)::int AS STUDENTS,
     (SELECT COUNT(*) FROM TBL_INVITE i WHERE i.CLASS_ID = c.CLASS_ID)::int AS INVITES,
     (SELECT COUNT(*) FROM TBL_JOIN_REQUEST r WHERE r.CLASS_ID = c.CLASS_ID)::int AS REQUESTS
-  FROM MST_CLASS c WHERE c.DEL_FLG = 0 AND c.TEACHER_ID IS NOT NULL ORDER BY c.CODE, c.GROUP_NO`))
+  FROM MST_CLASS c WHERE c.DEL_FLG = 0 AND c.TEACHER_ID IS NOT NULL ORDER BY c.ARCHIVED, c.CODE, c.GROUP_NO`))
   .map(r => ({ ...forClient(map(r)), students: r.students, invites: r.invites, requests: r.requests }));
 
-const byJoinCode = async code => map(await one('SELECT * FROM MST_CLASS WHERE JOIN_CODE = $1 AND DEL_FLG = 0', [code]));
+const byJoinCode = async code => map(await one('SELECT * FROM MST_CLASS WHERE JOIN_CODE = $1 AND DEL_FLG = 0 AND ARCHIVED = 0', [code]));
 
 const byCodeGroup = async (code, group, teacher) => map(await one(`
-  SELECT * FROM MST_CLASS WHERE CODE = $1 AND GROUP_NO = $2 AND DEL_FLG = 0 AND IS_DEMO = 0
+  SELECT * FROM MST_CLASS WHERE CODE = $1 AND GROUP_NO = $2 AND DEL_FLG = 0 AND ARCHIVED = 0 AND IS_DEMO = 0
   AND (TEACHER_ID IS NOT NULL) = $3 LIMIT 1`, [code, group, teacher]));
 
 const demo = async () => map(await one('SELECT * FROM MST_CLASS WHERE IS_DEMO = 1 AND DEL_FLG = 0 LIMIT 1'));
@@ -81,6 +82,9 @@ const setTeacher = (id, teacherId, faculty) => tx(async client => {
   await client.query('UPDATE TBL_ASSIGNMENT SET CREATED_BY = $2 WHERE CLASS_ID = $1', [id, teacherId]);
 });
 
+const setArchived = (id, archived) =>
+  query('UPDATE MST_CLASS SET ARCHIVED = $2, UPDATE_DATE = now() WHERE CLASS_ID = $1', [id, archived]);
+
 const softDelete = id =>
   query('UPDATE MST_CLASS SET DEL_FLG = 1, DELETE_DATE = now() WHERE CLASS_ID = $1', [id]);
 
@@ -105,7 +109,7 @@ const requests = async classIds => (classIds.length
 
 const requestedBy = async studentId => (await many(`
   SELECT c.* FROM MST_CLASS c JOIN TBL_JOIN_REQUEST r ON r.CLASS_ID = c.CLASS_ID
-  WHERE r.STUDENT_ID = $1 AND c.DEL_FLG = 0 ORDER BY r.INSERT_DATE`, [studentId])).map(map);
+  WHERE r.STUDENT_ID = $1 AND c.DEL_FLG = 0 AND c.ARCHIVED = 0 ORDER BY r.INSERT_DATE`, [studentId])).map(map);
 
 const isInvited = async (classId, email) =>
   !!(await one('SELECT 1 FROM TBL_INVITE WHERE CLASS_ID = $1 AND EMAIL = $2', [classId, email]));
@@ -125,7 +129,9 @@ const invite = (classId, email) =>
   query('INSERT INTO TBL_INVITE (CLASS_ID, EMAIL) VALUES ($1, $2) ON CONFLICT DO NOTHING', [classId, email]);
 
 const invitesFor = async email =>
-  (await many('SELECT CLASS_ID FROM TBL_INVITE WHERE EMAIL = $1', [email])).map(r => r.class_id);
+  (await many(`
+  SELECT i.CLASS_ID FROM TBL_INVITE i JOIN MST_CLASS c ON c.CLASS_ID = i.CLASS_ID
+  WHERE i.EMAIL = $1 AND c.DEL_FLG = 0 AND c.ARCHIVED = 0`, [email])).map(r => r.class_id);
 
 const clearInvites = email => query('DELETE FROM TBL_INVITE WHERE EMAIL = $1', [email]);
 
@@ -145,5 +151,5 @@ const enrollments = async classIds => (classIds.length
 
 module.exports = {
   byId, forTeacher, forStudent, countForTeacher, overview, byJoinCode, byCodeGroup, demo, joinCodeTaken,
-  create, update, edit, setTeacher, softDelete, unenroll, uninvite, request, hasRequest, dropRequest, requests, requestedBy, isInvited, setTimes, enroll, dropSchedule, invite, invitesFor, clearInvites, pending, isEnrolled, studentIds, enrollments, forClient
+  create, update, edit, setTeacher, setArchived, softDelete, unenroll, uninvite, request, hasRequest, dropRequest, requests, requestedBy, isInvited, setTimes, enroll, dropSchedule, invite, invitesFor, clearInvites, pending, isEnrolled, studentIds, enrollments, forClient
 };

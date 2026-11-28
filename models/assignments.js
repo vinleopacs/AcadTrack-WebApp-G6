@@ -57,7 +57,8 @@ const complete = id => query(`
 const pendingDueBetween = async (from, to) => many(`
   SELECT s.STUDENT_ID, a.ASSIGNMENT_ID, a.TITLE, a.DUE_DATE, a.CLASS_ID
   FROM TBL_STUDENT_ASSIGNMENT s JOIN TBL_ASSIGNMENT a ON a.ASSIGNMENT_ID = s.ASSIGNMENT_ID
-  WHERE s.STATUS = 'PENDING' AND s.DEL_FLG = 0 AND a.DEL_FLG = 0 AND a.DUE_DATE BETWEEN $1 AND $2`, [from, to]);
+  JOIN MST_CLASS c ON c.CLASS_ID = a.CLASS_ID
+  WHERE s.STATUS = 'PENDING' AND s.DEL_FLG = 0 AND a.DEL_FLG = 0 AND c.ARCHIVED = 0 AND a.DUE_DATE BETWEEN $1 AND $2`, [from, to]);
 
 module.exports = {
   byId, forClasses, create, update, softDelete, addSubmissions,

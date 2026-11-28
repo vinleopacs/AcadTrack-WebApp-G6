@@ -61,6 +61,7 @@ router.post('/notifications/:id/read', requireLogin, wrap(users.readNotification
 
 router.post('/users', requireRole('Admin'), wrap(users.create));
 router.post('/users/:id/password', requireRole('Admin'), wrap(users.setPassword));
+router.post('/classes/:id/archive', requireRole('Admin'), wrap(classes.archive));
 router.post('/classes/:id/teacher', requireRole('Admin'), wrap(classes.setTeacher));
 router.post('/users/:id/role', requireRole('Admin'), wrap(users.setRole));
 router.post('/users/:id/toggle', requireRole('Admin'), wrap(users.toggle));

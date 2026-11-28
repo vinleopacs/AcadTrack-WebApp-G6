@@ -66,7 +66,7 @@ const googleLogin = async (req, res) => {
     if (!email.endsWith('@' + DOMAIN)) {
       throw forbidden(`Please sign in with your @${DOMAIN} account.`);
     }
-    user = await users.create({ name: payload.name || email.split('@')[0], email, role: 'Student', googleId: payload.sub });
+    user = await users.create({ name: payload.name || email.split('@')[0], email, role: /^\d+@/.test(email) ? 'Student' : 'Teacher', googleId: payload.sub });
   } else if (!user.googleId) {
     await users.linkGoogle(user.id, payload.sub, payload.name || '');
   }

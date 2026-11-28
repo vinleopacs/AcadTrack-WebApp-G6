@@ -513,7 +513,8 @@ const NOTE_ICONS = {
   NEW: 'plus',
   DONE: 'check',
   CLASS: 'book',
-  MATERIAL: 'file'
+  MATERIAL: 'file',
+  ANNOUNCE: 'flag'
 };
 
 const notificationsView = () => {
@@ -1130,6 +1131,7 @@ const usersView = () => `
 
     <div class="end">
       <button class="btn" data-action="runReminders">Run deadline check</button>
+      <button class="btn" data-action="openAnnouncement">Send announcement</button>
       <button class="btn primary" data-action="openAddUser">${icon('plus', 18)} Add user</button>
     </div>
   </header>
@@ -1501,6 +1503,26 @@ const modalHtml = () => {
         CANCEL + '<button class="btn primary" data-action="savePassword">Save</button>'
       );
 
+    case 'announcement':
+      return modal(
+        'Send announcement',
+        `${field('announceTitle', 'Title', { placeholder: 'e.g. No classes on Monday', max: 150 })}
+         <label class="field">
+           <span>Message (optional)</span>
+           <textarea id="announceMessage" maxlength="1000" placeholder="Add details"></textarea>
+         </label>
+         <label class="field">
+           <span>Send to</span>
+           <select id="audience">
+             <option value="">Everyone</option>
+             <option value="Student">Students</option>
+             <option value="Teacher">Teachers</option>
+           </select>
+         </label>
+         <p class="modal-hint">It shows up in their notifications right away.</p>`,
+        CANCEL + '<button class="btn primary" data-action="sendAnnouncement">Send</button>'
+      );
+
     case 'setRole':
       return modal(
         'Change role',
@@ -1717,7 +1739,7 @@ const announce = () => {
   const fresh = db.notifications.filter(n => !state.seen.has(n.id));
   fresh.forEach(n => state.seen.add(n.id));
 
-  const cls = fresh.find(n => n.type === 'CLASS');
+  const cls = fresh.find(n => n.type === 'CLASS' || n.type === 'ANNOUNCE');
   if (!cls) return;
 
   toast(cls.title);
@@ -2152,6 +2174,21 @@ const actions = {
     toast('Class restored');
   },
 
+  openAnnouncement() {
+    state.modal = 'announcement';
+  },
+
+  async sendAnnouncement() {
+    const r = await api('POST', '/announcements', {
+      title: value('announceTitle').trim(),
+      message: value('announceMessage').trim(),
+      audience: value('audience')
+    });
+
+    state.modal = null;
+    toast(`Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}`);
+  },
+
   async toggleUser(id) {
     await api('POST', `/users/${id}/toggle`, {});
   },
@@ -2179,7 +2216,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher'];
+const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 

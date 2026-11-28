@@ -82,8 +82,19 @@ const readNotification = async (req, res) => {
   res.json({ ok: true });
 };
 
+const announce = async (req, res) => {
+  const title = String(req.body.title || '').trim().slice(0, 150);
+  const message = String(req.body.message || '').trim().slice(0, 1000);
+  const audience = req.body.audience || '';
+
+  required(title);
+  if (!['', 'Student', 'Teacher'].includes(audience)) throw invalid('Choose who gets it.');
+
+  res.json({ sent: await notifications.broadcast(title, message, audience) });
+};
+
 const runReminders = async (req, res) => {
   res.json({ sent: await deadlineReminders() });
 };
 
-module.exports = { create, setPassword, setRole, toggle, updateLook, setPhoto, photo, readNotification, runReminders };
+module.exports = { create, setPassword, setRole, toggle, updateLook, setPhoto, photo, readNotification, announce, runReminders };

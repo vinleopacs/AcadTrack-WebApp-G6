@@ -65,6 +65,7 @@ router.post('/classes/:id/archive', requireRole('Admin'), wrap(classes.archive))
 router.post('/classes/:id/teacher', requireRole('Admin'), wrap(classes.setTeacher));
 router.post('/users/:id/role', requireRole('Admin'), wrap(users.setRole));
 router.post('/users/:id/toggle', requireRole('Admin'), wrap(users.toggle));
+router.post('/announcements', requireRole('Admin'), wrap(users.announce));
 router.post('/reminders/run', requireRole('Admin'), wrap(users.runReminders));
 
 module.exports = router;

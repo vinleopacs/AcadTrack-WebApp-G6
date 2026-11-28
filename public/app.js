@@ -1174,6 +1174,7 @@ const allClassesView = () => `
           <small>${t ? esc(displayName(t)) + (t.active ? '' : ' (deactivated)') : 'No teacher'}${c.schedule ? ' · ' + esc(c.schedule) : ''}</small>
         </div>
         <span class="count">${plural(c.students, 'student')}${c.invites ? ` · ${c.invites} invited` : ''}${c.requests ? ` · ${plural(c.requests, 'request')}` : ''}</span>
+        <button class="btn" data-action="openSetTeacher" data-id="${c.id}">Change teacher</button>
       </div>`;
     }).join('') : '<p class="empty">No classes yet.</p>'}
   </section>
@@ -1501,6 +1502,23 @@ const modalHtml = () => {
          <p class="modal-hint">Teachers create classes and post materials. Admins manage accounts.</p>`,
         CANCEL + '<button class="btn primary" data-action="saveRole">Save</button>'
       );
+
+    case 'setTeacher': {
+      const c = klass(state.selectedClass);
+      const teachers = db.users.filter(u => u.role === 'Teacher' && u.active);
+      return modal(
+        'Change teacher',
+        `<p class="modal-text">${esc(c.name)}${c.group ? ` · Group ${esc(c.group)}` : ''}</p>
+         <label class="field">
+           <span>Teacher</span>
+           <select id="teacherId">
+             ${teachers.map(u => `<option value="${u.id}" ${u.id === c.teacherId ? 'selected' : ''}>${esc(u.name)} · ${esc(u.email)}</option>`).join('')}
+           </select>
+         </label>
+         <p class="modal-hint">The new teacher takes over its materials, assignments and students. Everyone in the class gets notified.</p>`,
+        CANCEL + '<button class="btn primary" data-action="saveTeacher">Save</button>'
+      );
+    }
 
     case 'attendance':
       return attendanceModal();
@@ -2100,6 +2118,17 @@ const actions = {
     toast('Role updated');
   },
 
+  openSetTeacher(id) {
+    state.selectedClass = +id;
+    state.modal = 'setTeacher';
+  },
+
+  async saveTeacher() {
+    await api('POST', `/classes/${state.selectedClass}/teacher`, { teacherId: +value('teacherId') });
+    state.modal = null;
+    toast('Teacher updated');
+  },
+
   async toggleUser(id) {
     await api('POST', `/users/${id}/toggle`, {});
   },
@@ -2127,7 +2156,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole'];
+const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher'];
 
 let running = false;
 

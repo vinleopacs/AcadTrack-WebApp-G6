@@ -43,7 +43,7 @@ const setRole = async (req, res) => {
 
   if (u.role === 'Teacher' && role !== 'Teacher') {
     const n = await classes.countForTeacher(u.id);
-    if (n) throw invalid(`${u.name} still handles ${n} class${n === 1 ? '' : 'es'}. Move them to another teacher first.`);
+    if (n) throw invalid(`${u.name} still handles ${n} class${n === 1 ? '' : 'es'}. Give their classes to another teacher on the Classes page first.`);
   }
 
   await users.setRole(u.id, role);

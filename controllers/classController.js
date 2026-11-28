@@ -130,6 +130,27 @@ const remove = async (req, res) => {
   res.json({ ok: true });
 };
 
+const setTeacher = async (req, res) => {
+  const c = await classes.byId(req.params.id);
+  if (!c || !c.teacherId) throw notFound('Class not found.');
+
+  const t = await users.findById(req.body.teacherId);
+  if (!t || t.role !== 'Teacher' || !t.active) throw invalid('Choose an active teacher.');
+  if (t.id === c.teacherId) return res.json({ ok: true });
+
+  await classes.setTeacher(c.id, t.id, t.name);
+
+  const label = `${c.name}${c.group ? ` · Group ${c.group}` : ''}`;
+  await notifications.createMany([
+    { userId: t.id, classId: c.id, title: `You now handle ${label}.`, message: 'Open Classes to see it.', type: 'CLASS' },
+    ...(await classes.studentIds(c.id)).map(userId => ({
+      userId, classId: c.id, title: `${label} has a new professor.`, message: `Prof. ${t.name} now handles this class.`, type: 'CLASS'
+    }))
+  ]);
+
+  res.json({ ok: true });
+};
+
 const removeStudent = async (req, res) => {
   const c = await ownClass(req, req.params.id);
   await classes.unenroll(req.params.studentId, c.id);
@@ -256,4 +277,4 @@ const claimInvites = async user => {
   await classes.clearInvites(user.email);
 };
 
-module.exports = { create, update, remove, approve: answerRequest(true), decline: answerRequest(false), removeStudent, removeInvite, join, roster, claimInvites, studyLoad, demoTimes, enrollStudent, ownClass };
+module.exports = { create, update, remove, setTeacher, approve: answerRequest(true), decline: answerRequest(false), removeStudent, removeInvite, join, roster, claimInvites, studyLoad, demoTimes, enrollStudent, ownClass };

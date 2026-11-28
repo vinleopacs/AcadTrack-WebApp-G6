@@ -1,4 +1,4 @@
-const { one, many, query } = require('./db');
+const { one, many, query, tx } = require('./db');
 const { fmtMin } = require('../utils/time');
 
 const map = r => {
@@ -76,6 +76,11 @@ const edit = (id, c) => query(`
   START_MIN = $7, END_MIN = $8, ROOM = $9, COLOR = $10, UPDATE_DATE = now() WHERE CLASS_ID = $1`,
   [id, c.code, c.group, c.name, c.days.join(','), c.dayText, c.start, c.end, c.room, c.color]);
 
+const setTeacher = (id, teacherId, faculty) => tx(async client => {
+  await client.query('UPDATE MST_CLASS SET TEACHER_ID = $2, FACULTY = $3, UPDATE_DATE = now() WHERE CLASS_ID = $1', [id, teacherId, faculty]);
+  await client.query('UPDATE TBL_ASSIGNMENT SET CREATED_BY = $2 WHERE CLASS_ID = $1', [id, teacherId]);
+});
+
 const softDelete = id =>
   query('UPDATE MST_CLASS SET DEL_FLG = 1, DELETE_DATE = now() WHERE CLASS_ID = $1', [id]);
 
@@ -140,5 +145,5 @@ const enrollments = async classIds => (classIds.length
 
 module.exports = {
   byId, forTeacher, forStudent, countForTeacher, overview, byJoinCode, byCodeGroup, demo, joinCodeTaken,
-  create, update, edit, softDelete, unenroll, uninvite, request, hasRequest, dropRequest, requests, requestedBy, isInvited, setTimes, enroll, dropSchedule, invite, invitesFor, clearInvites, pending, isEnrolled, studentIds, enrollments, forClient
+  create, update, edit, setTeacher, softDelete, unenroll, uninvite, request, hasRequest, dropRequest, requests, requestedBy, isInvited, setTimes, enroll, dropSchedule, invite, invitesFor, clearInvites, pending, isEnrolled, studentIds, enrollments, forClient
 };

@@ -1,14 +1,13 @@
 const classes = require('../models/classes');
 const attendance = require('../models/attendance');
 const notifications = require('../models/notifications');
-
-const PERCENT = Number(process.env.ABSENCE_LIMIT_PERCENT) || 20;
-const WEEKS = Number(process.env.TERM_WEEKS) || 18;
+const settings = require('../models/settings');
 
 const limitFor = async c => {
   const prof = c.teacherId ? c : await classes.byCodeGroup(c.code, c.group, true);
   if (prof && prof.maxAbsences != null) return prof.maxAbsences;
-  return c.days && c.days.length ? Math.floor(c.days.length * WEEKS * PERCENT / 100) : null;
+  const s = await settings.get();
+  return c.days && c.days.length ? Math.floor(c.days.length * s.termWeeks * s.absencePercent / 100) : null;
 };
 
 const warn = async (studentId, c) => {

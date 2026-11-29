@@ -55,6 +55,7 @@ const ICONS = {
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
   download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>',
   alert: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17.5v.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'
 };
@@ -64,7 +65,7 @@ const icon = (name, size = 22) =>
 
 let db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], tasks: [] };
 
-let config = { googleClientId: '', domain: 'usc.edu.ph', demo: false };
+let config = { googleClientId: '', domain: 'usc.edu.ph', schoolName: 'University of San Carlos', demo: false };
 
 const state = {
   user: null,
@@ -319,6 +320,7 @@ const NAV = {
     ['users', 'Users', 'list'],
     ['analytics', 'Analytics', 'chart'],
     ['allClasses', 'Classes', 'book'],
+    ['settings', 'School', 'gear'],
     ['profile', 'Profile', 'user']
   ]
 };
@@ -360,18 +362,18 @@ const loginView = () => `
       <div class="login-brand">${logo()}</div>
       <div>
         <h2>Every deadline, class and material in one place.</h2>
-        <p>For USC students and professors.</p>
+        <p>For ${esc(config.schoolName)} students and professors.</p>
         <ul>
           <li>Track assignments and due dates</li>
           <li>Sign attendance from your phone</li>
           <li>Get class materials the moment they're posted</li>
         </ul>
       </div>
-      <small>University of San Carlos · Talamban</small>
+      <small>${esc(config.schoolName)}</small>
     </div>
     <div class="login-card">
       <div class="login-brand">${logo()}</div>
-      <span class="login-pill">University of San Carlos</span>
+      <span class="login-pill">${esc(config.schoolName)}</span>
       ${authBody()}
     </div>
   </div>`;
@@ -1378,6 +1380,62 @@ const analyticsView = () => {
     </div>`;
 };
 
+const PATTERNS = [
+  ['^\\d+$', 'Starts with numbers only (e.g. 22100001@)'],
+  ['^\\d', 'Starts with a number (e.g. 2210abc@)'],
+  ['^s', 'Starts with “s” (e.g. s22100001@)'],
+  ['', 'Custom pattern']
+];
+
+const settingsView = () => {
+  const st = state.settings;
+  if (!st) {
+    if (!state.settingsAsked) setTimeout(() => run('loadSettings'));
+    state.settingsAsked = true;
+    return '<p class="empty">Loading settings…</p>';
+  }
+  const preset = PATTERNS.some(p => p[0] === st.studentPattern) ? st.studentPattern : '';
+
+  return `
+    <header class="page-head">
+      <div>
+        <h1>School settings</h1>
+        <p class="sub">Set AcadTrack up for your school. Nothing here is specific to one university.</p>
+      </div>
+    </header>
+
+    <section class="card settings">
+      ${field('setSchool', 'School name', { value: st.schoolName, max: 150 })}
+      ${field('setDomain', 'School email domain', { value: st.domain, placeholder: 'e.g. usc.edu.ph', max: 100 })}
+      <p class="modal-hint">Only Google accounts on this domain can sign in.</p>
+      <hr class="divider">
+      <label class="field">
+        <span>Who is a student?</span>
+        <select id="setPreset">${PATTERNS.map(([v, l]) => `<option value="${esc(v)}" ${v === preset ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      </label>
+      ${field('setPattern', 'Student email pattern (the part before @)', { value: st.studentPattern, max: 200 })}
+      <p class="modal-hint">New Google sign-ins whose email matches become Students; everyone else becomes a Professor. Admins can still change anyone’s role on Users.</p>
+      ${field('setTest', 'Try an email', { placeholder: 'e.g. 22100001@' + st.domain, max: 150 })}
+      <p class="modal-text" id="setTestResult"></p>
+      <hr class="divider">
+      ${field('setPercent', 'Default absence limit (% of meetings)', { value: st.absencePercent, type: 'number', max: 3 })}
+      ${field('setWeeks', 'Weeks per term', { value: st.termWeeks, type: 'number', max: 2 })}
+      <p class="modal-hint">Used when a professor doesn’t set max absences for their class.</p>
+      <div class="actions"><button class="btn primary" data-action="saveSettings">Save settings</button></div>
+    </section>`;
+};
+
+const testPattern = () => {
+  const out = document.getElementById('setTestResult');
+  const email = value('setTest').trim();
+  if (!out) return;
+  try {
+    out.textContent = email ? `${email} would sign in as a ${new RegExp(value('setPattern'), 'i').test(email.split('@')[0]) ? 'Student' : 'Professor'}.` : '';
+  } catch {
+    out.textContent = 'That pattern isn’t valid.';
+  }
+};
+
 const ACCENTS = ['#5b4785', '#4a4fa8', '#3d5ab0', '#6a3fa6', '#7b3d9c', '#8c4a94'];
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 
@@ -1444,6 +1502,7 @@ const PAGES = {
   users: usersView,
   allClasses: allClassesView,
   analytics: analyticsView,
+  settings: settingsView,
   profile: profileView
 };
 
@@ -1966,7 +2025,7 @@ const refresh = async () => {
     if (first) {
       const [view, id] = location.hash.slice(1).split('/');
       const admin = data.user.role === 'Admin';
-      const ok = view in PAGES && (admin ? NAV.Admin.some(n => n[0] === view) : !['users', 'allClasses', 'analytics'].includes(view))
+      const ok = view in PAGES && (admin ? NAV.Admin.some(n => n[0] === view) : !['users', 'allClasses', 'analytics', 'settings'].includes(view))
         && (view !== 'detail' || assignment(id)) && (view !== 'classDetail' || klass(id));
       state.view = ok ? view : admin ? 'users' : 'home';
       if (view === 'detail') state.selected = +id;
@@ -2068,6 +2127,7 @@ const actions = {
 
   nav(view) {
     if (view === 'analytics') state.analytics = state.analyticsAsked = null;
+    if (view === 'settings') state.settings = state.settingsAsked = null;
     state.view = view;
     state.modal = null;
     state.homeDay = 0;
@@ -2523,6 +2583,20 @@ const actions = {
     toast('Profile photo removed');
   },
 
+  async loadSettings() {
+    state.settings = await api('GET', '/settings');
+  },
+
+  async saveSettings() {
+    state.settings = await api('PUT', '/settings', {
+      schoolName: value('setSchool'), domain: value('setDomain'), studentPattern: value('setPattern'),
+      absencePercent: +value('setPercent'), termWeeks: +value('setWeeks')
+    });
+    config.domain = state.settings.domain;
+    config.schoolName = state.settings.schoolName;
+    toast('Settings saved');
+  },
+
   async loadAnalytics(days) {
     state.analytics = await api('GET', `/analytics?days=${days || state.analytics?.days || 30}`);
   },
@@ -2541,7 +2615,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['loadAnalytics', 'exportAnalytics', 'pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['loadSettings', 'loadAnalytics', 'exportAnalytics', 'pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 
@@ -2580,6 +2654,8 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'setTest' || e.target.id === 'setPattern') return testPattern();
+
   if (e.target.id === 'userQuery') {
     state.userQuery = e.target.value;
     document.getElementById('userList').innerHTML = userRows();
@@ -2628,6 +2704,12 @@ document.addEventListener('change', e => {
     state.user.accent = +document.querySelector('input[name="accent"]:checked').value;
     applyLook();
     run('saveLook');
+    return;
+  }
+
+  if (e.target.id === 'setPreset') {
+    if (e.target.value) document.getElementById('setPattern').value = e.target.value;
+    testPattern();
     return;
   }
 

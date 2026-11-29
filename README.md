@@ -13,6 +13,7 @@ AcadTrack is a web app-based system for students, professors and administrators 
 - **Study materials**: professors add, edit and delete files or links per class
 - **Deadlines**: professors post deadlines to a class; students see them alongside their own (quizzes, projects, anything) and tick them off. Everything due within two days triggers a reminder in the app and a digest email (students can turn email off on Profile). The server checks every 15 minutes
 - **Analytics** (admin): daily, weekly and monthly active users, reminders sent (and how many by email), classes created by professors and by students, and deadlines added, with charts for the last 7, 30 or 90 days and a CSV export
+- **School settings** (admin): school name, allowed email domain, the rule that decides who is a Student on first Google sign-in (with presets, a custom pattern and a tester), and the default absence limit. Nothing is hardcoded to one university
 - **Notifications** for new assignments, updates, deadlines, materials and upcoming classes
 
 ## Planned
@@ -63,11 +64,11 @@ The tables are created automatically on the first start.
 | `DATABASE_URL` | PostgreSQL connection string (e.g. from Neon) |
 | `SESSION_SECRET` | Any long random text; keeps logins secure |
 | `GOOGLE_CLIENT_ID` | OAuth Client ID from Google Cloud |
-| `ALLOWED_DOMAIN` | School email domain allowed to sign in (default `usc.edu.ph`) |
+| `ALLOWED_DOMAIN`, `SCHOOL_NAME` | Starting school email domain and name (default `usc.edu.ph`, University of San Carlos); change them later on the School page |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin account, created on first start; use **Forgot password?** to change it later |
 | `BREVO_API_KEY`, `MAIL_FROM` | [Brevo](https://www.brevo.com/) API key and a verified sender email, used to send password reset links. If not set, the link is printed in the server log |
 | `APP_URL` | Public site address used in reset links (e.g. `https://acadtrack-db30.onrender.com`) |
-| `ABSENCE_LIMIT_PERCENT`, `TERM_WEEKS` | Default absence limit when a professor doesn't set one (default `20` percent of `18` weeks) |
+| `ABSENCE_LIMIT_PERCENT`, `TERM_WEEKS` | Starting default absence limit (default `20` percent of `18` weeks); change it later on the School page |
 | `DEMO_MODE` | `true` adds DEMO 101 for testing attendance |
 | `NODE_ENV` | `production` on the live server |
 
@@ -75,7 +76,7 @@ The tables are created automatically on the first start.
 
 - **Admin** logs in with email + password and manages users.
 - **Professors** must be added by the admin (Users → Add user → Teacher) with a password. They can sign in with that email and password, or with Google.
-- **Students** can be added by the admin the same way, or just sign in with Google; any `@usc.edu.ph` account becomes a Student on first sign-in.
+- **Students** can be added by the admin the same way, or just sign in with Google. On first sign-in, an account on the school domain becomes a Student if its email matches the student rule on the School page (by default, ID-number emails like `22100001@usc.edu.ph`), otherwise a Professor.
 - The admin can set a new password for any professor or student with **Set password** on the Users page.
 - Anyone with a password can use **Forgot password?** on the sign-in page to get a reset link by email (valid for 30 minutes).
 

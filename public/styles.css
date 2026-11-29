@@ -2801,3 +2801,7 @@ a.btn {
   border-radius: 12px;
   background-color: var(--field);
 }
+
+.settings .modal-hint {
+  margin-bottom: 16px;
+}

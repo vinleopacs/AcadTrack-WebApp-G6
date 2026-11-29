@@ -13,7 +13,7 @@ const sendMail = async (to, subject, html) => {
   if (!res.ok) throw new Error(`Email failed: ${res.status} ${await res.text()}`);
 };
 
-const resetEmail = (name, link, base) => `
+const resetEmail = (name, link, base, school) => `
 <div style="background:#f4f2f8;padding:40px 16px;font-family:Arial,Helvetica,sans-serif;color:#1c1b22">
   <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:20px;padding:36px 32px">
     <div style="margin-bottom:28px">
@@ -25,7 +25,7 @@ const resetEmail = (name, link, base) => `
     <a href="${link}" style="display:block;background:#5b4785;color:#fff;text-decoration:none;text-align:center;font-size:16px;font-weight:bold;padding:14px;border-radius:12px">Set a new password</a>
     <p style="font-size:13px;line-height:1.6;color:#8a889c;margin:28px 0 0">This link expires in 30 minutes. If you didn't ask for this, you can ignore this email and your password stays the same.</p>
   </div>
-  <p style="text-align:center;font-size:12px;color:#8a889c;margin:20px 0 0">AcadTrack · University of San Carlos</p>
+  <p style="text-align:center;font-size:12px;color:#8a889c;margin:20px 0 0">AcadTrack · ${String(school).replace(/[<>&"]/g, '')}</p>
 </div>`;
 
 const clean = s => String(s).replace(/[<>&"]/g, '');

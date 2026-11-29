@@ -11,6 +11,7 @@ const materials = require('../controllers/materialController');
 const users = require('../controllers/userController');
 const tasks = require('../controllers/taskController');
 const analytics = require('../controllers/analyticsController');
+const schoolSettings = require('../controllers/settingsController');
 
 const router = express.Router();
 
@@ -22,7 +23,7 @@ const loginLimit = rateLimit({
 
 router.use(jsonOnly);
 
-router.get('/config', auth.config);
+router.get('/config', wrap(auth.config));
 router.post('/login', loginLimit, wrap(auth.adminLogin));
 router.post('/auth/google', loginLimit, wrap(auth.googleLogin));
 router.post('/password/forgot', loginLimit, wrap(auth.forgotPassword));
@@ -77,6 +78,8 @@ router.post('/classes/:id/teacher', requireRole('Admin'), wrap(classes.setTeache
 router.post('/users/:id/role', requireRole('Admin'), wrap(users.setRole));
 router.post('/users/:id/toggle', requireRole('Admin'), wrap(users.toggle));
 router.post('/announcements', requireRole('Admin'), wrap(users.announce));
+router.get('/settings', requireRole('Admin'), wrap(schoolSettings.show));
+router.put('/settings', requireRole('Admin'), wrap(schoolSettings.update));
 router.get('/analytics', requireRole('Admin'), wrap(analytics.summary));
 router.post('/reminders/run', requireRole('Admin'), wrap(users.runReminders));
 

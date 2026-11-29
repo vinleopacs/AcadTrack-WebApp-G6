@@ -2,12 +2,12 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { OAuth2Client } = require('google-auth-library');
 const users = require('../models/users');
+const settings = require('../models/settings');
 const { claimInvites } = require('./classController');
 const { invalid, forbidden } = require('../utils/errors');
 const { sendMail, resetEmail } = require('../utils/mail');
 
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
-const DOMAIN = (process.env.ALLOWED_DOMAIN || 'usc.edu.ph').toLowerCase();
 const google = new OAuth2Client(CLIENT_ID);
 
 const hash = token => crypto.createHash('sha256').update(token).digest('hex');
@@ -26,8 +26,9 @@ const saveSession = (req, user, remember) => new Promise((resolve, reject) => {
   });
 });
 
-const config = (req, res) => {
-  res.json({ googleClientId: CLIENT_ID || '', domain: DOMAIN, demo: process.env.DEMO_MODE === 'true' });
+const config = async (req, res) => {
+  const s = await settings.get();
+  res.json({ googleClientId: CLIENT_ID || '', domain: s.domain, schoolName: s.schoolName, demo: process.env.DEMO_MODE === 'true' });
 };
 
 const adminLogin = async (req, res) => {
@@ -63,10 +64,11 @@ const googleLogin = async (req, res) => {
   let user = await users.findByGoogleId(payload.sub) || await users.findByEmail(email);
 
   if (!user) {
-    if (!email.endsWith('@' + DOMAIN)) {
-      throw forbidden(`Please sign in with your @${DOMAIN} account.`);
+    const s = await settings.get();
+    if (!email.endsWith('@' + s.domain)) {
+      throw forbidden(`Please sign in with your @${s.domain} account.`);
     }
-    user = await users.create({ name: payload.name || email.split('@')[0], email, role: /^\d+@/.test(email) ? 'Student' : 'Teacher', googleId: payload.sub });
+    user = await users.create({ name: payload.name || email.split('@')[0], email, role: settings.roleFor(email, s), googleId: payload.sub });
   } else if (!user.googleId) {
     await users.linkGoogle(user.id, payload.sub, payload.name || '');
   }
@@ -88,7 +90,7 @@ const forgotPassword = async (req, res) => {
     const base = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
 
     await users.setResetToken(user.id, hash(token));
-    await sendMail(user.email, 'Reset your AcadTrack password', resetEmail(user.name.replace(/[<>&"]/g, ''), `${base}/?reset=${token}`, base));
+    await sendMail(user.email, 'Reset your AcadTrack password', resetEmail(user.name.replace(/[<>&"]/g, ''), `${base}/?reset=${token}`, base, (await settings.get()).schoolName));
   }
 
   res.json({ ok: true });

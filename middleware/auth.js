@@ -1,4 +1,6 @@
 const users = require('../models/users');
+const analytics = require('../models/analytics');
+const { today } = require('../utils/time');
 const { AppError, forbidden } = require('../utils/errors');
 
 const loadUser = async (req, res, next) => {
@@ -8,6 +10,10 @@ const loadUser = async (req, res, next) => {
 
       if (user && user.active) {
         req.user = user;
+        if (req.session.activeOn !== today()) {
+          await analytics.touch(user.id, today());
+          req.session.activeOn = today();
+        }
       } else {
         req.session.userId = null;
       }

@@ -317,6 +317,7 @@ const NAV = {
   ],
   Admin: [
     ['users', 'Users', 'list'],
+    ['analytics', 'Analytics', 'chart'],
     ['allClasses', 'Classes', 'book'],
     ['profile', 'Profile', 'user']
   ]
@@ -1327,6 +1328,56 @@ const allClassesView = () => {
   `;
 };
 
+const barChart = (rows, key, tone) => {
+  const max = Math.max(1, ...rows.map(r => r[key]));
+  return `<div class="bars" style="--tone:${tone}">${rows.map(r => `<span title="${formatDate(r.date)}: ${r[key]}"><i style="height:${Math.round(r[key] / max * 100)}%"></i></span>`).join('')}</div>
+    <div class="bars-axis"><small>${formatDate(rows[0].date)}</small><small>Today</small></div>`;
+};
+
+const analyticsView = () => {
+  const a = state.analytics;
+  if (!a) {
+    if (!state.analyticsAsked) setTimeout(() => run('loadAnalytics'));
+    state.analyticsAsked = true;
+    return '<p class="empty">Loading analytics…</p>';
+  }
+
+  const t = a.totals;
+  const sum = key => a.daily.reduce((n, r) => n + r[key], 0);
+  const tile = (label, n, detail) => `<div class="stat static"><span class="stat-top">${label}</span><b>${n}</b><span class="stat-detail"><small>${detail}</small></span></div>`;
+  const chart = (title, key, tone, detail) => `
+    <section class="panel chart-card">
+      <div class="chart-head"><b>${title}</b><small>${detail}</small></div>
+      ${barChart(a.daily, key, tone)}
+    </section>`;
+
+  return `
+    <header class="page-head">
+      <div>
+        <h1>Analytics</h1>
+        <p class="sub">How AcadTrack is being used, for pilots and pitches.</p>
+      </div>
+      <div class="end">
+        <select id="analyticsDays">${[7, 30, 90].map(d => `<option value="${d}" ${a.days === d ? 'selected' : ''}>Last ${d} days</option>`).join('')}</select>
+        <button class="btn" data-action="exportAnalytics">${icon('download', 18)} Export CSV</button>
+      </div>
+    </header>
+
+    <section class="stats flat">
+      ${tile('Active today', t.dau, `${t.wau} this week · ${t.mau} this month`)}
+      ${tile('Users', t.students + t.teachers, `${t.students} students · ${t.teachers} professors`)}
+      ${tile('Reminders sent', t.reminders, `${t.emails} by email`)}
+      ${tile('Classes', t.profClasses + t.studentClasses, `${t.profClasses} by professors · ${t.studentClasses} by students`)}
+    </section>
+
+    <div class="chart-grid">
+      ${chart('Daily active users', 'active', 'var(--accent)', `${Math.round(sum('active') / a.days * 10) / 10} a day on average`)}
+      ${chart('Reminders sent', 'reminders', '#1f7a73', `${sum('reminders')} in the last ${a.days} days`)}
+      ${chart('Classes created', 'classes', '#2f5f9e', `${sum('classes')} in the last ${a.days} days`)}
+      ${chart('Deadlines added by students', 'tasks', '#a33a5a', `${t.tasksDone} of ${t.tasks} done overall`)}
+    </div>`;
+};
+
 const ACCENTS = ['#5b4785', '#4a4fa8', '#3d5ab0', '#6a3fa6', '#7b3d9c', '#8c4a94'];
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 
@@ -1392,6 +1443,7 @@ const PAGES = {
   attendance: attendanceView,
   users: usersView,
   allClasses: allClassesView,
+  analytics: analyticsView,
   profile: profileView
 };
 
@@ -1914,7 +1966,7 @@ const refresh = async () => {
     if (first) {
       const [view, id] = location.hash.slice(1).split('/');
       const admin = data.user.role === 'Admin';
-      const ok = view in PAGES && (admin ? NAV.Admin.some(n => n[0] === view) : !['users', 'allClasses'].includes(view))
+      const ok = view in PAGES && (admin ? NAV.Admin.some(n => n[0] === view) : !['users', 'allClasses', 'analytics'].includes(view))
         && (view !== 'detail' || assignment(id)) && (view !== 'classDetail' || klass(id));
       state.view = ok ? view : admin ? 'users' : 'home';
       if (view === 'detail') state.selected = +id;
@@ -2015,6 +2067,7 @@ const actions = {
   },
 
   nav(view) {
+    if (view === 'analytics') state.analytics = state.analyticsAsked = null;
     state.view = view;
     state.modal = null;
     state.homeDay = 0;
@@ -2470,13 +2523,25 @@ const actions = {
     toast('Profile photo removed');
   },
 
+  async loadAnalytics(days) {
+    state.analytics = await api('GET', `/analytics?days=${days || state.analytics?.days || 30}`);
+  },
+
+  exportAnalytics() {
+    const rows = [['Date', 'Active users', 'Reminders sent', 'Classes created', 'Deadlines added'], ...state.analytics.daily.map(r => [r.date, r.active, r.reminders, r.classes, r.tasks])];
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.map(r => r.join(',')).join('\n'));
+    a.download = `acadtrack-analytics-${day(0)}.csv`;
+    a.click();
+  },
+
   async runReminders() {
     const r = await api('POST', '/reminders/run', {});
     toast(`${r.sent} reminder(s) sent`);
   }
 };
 
-const LOCAL = ['pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['loadAnalytics', 'exportAnalytics', 'pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 
@@ -2563,6 +2628,11 @@ document.addEventListener('change', e => {
     state.user.accent = +document.querySelector('input[name="accent"]:checked').value;
     applyLook();
     run('saveLook');
+    return;
+  }
+
+  if (e.target.id === 'analyticsDays') {
+    run('loadAnalytics', e.target.value);
     return;
   }
 

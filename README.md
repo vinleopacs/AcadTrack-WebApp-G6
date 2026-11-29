@@ -12,6 +12,7 @@ AcadTrack is a web app-based system for students, professors and administrators 
 - **Absence warnings**: each class has an absence limit (set by the professor, or 20% of an 18-week term by default). Students see how many absences they have left, and get a warning when they're two away from being dropped
 - **Study materials**: professors add, edit and delete files or links per class
 - **Deadlines**: professors post deadlines to a class; students see them alongside their own (quizzes, projects, anything) and tick them off. Everything due within two days triggers a reminder in the app and a digest email (students can turn email off on Profile). The server checks every 15 minutes
+- **Analytics** (admin): daily, weekly and monthly active users, reminders sent (and how many by email), classes created by professors and by students, and deadlines added, with charts for the last 7, 30 or 90 days and a CSV export
 - **Notifications** for new assignments, updates, deadlines, materials and upcoming classes
 
 ## Planned

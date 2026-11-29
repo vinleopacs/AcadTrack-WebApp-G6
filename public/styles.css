@@ -2733,3 +2733,71 @@ a.btn {
   color: var(--amber);
   font-weight: 600;
 }
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.chart-card {
+  padding: 24px 28px;
+}
+
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.chart-head small,
+.bars-axis small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 140px;
+}
+
+.bars span {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.bars i {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--tone);
+}
+
+.bars-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.stats.flat {
+  margin: 0;
+}
+
+.stat.static {
+  cursor: default;
+}
+
+.page-head .end select {
+  height: 48px;
+  padding: 0 44px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--field);
+}

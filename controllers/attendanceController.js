@@ -2,6 +2,7 @@ const classes = require('../models/classes');
 const attendance = require('../models/attendance');
 const { invalid, forbidden, notFound, required } = require('../utils/errors');
 const { today, nowMin, weekday, fmtMin } = require('../utils/time');
+const { warn } = require('../utils/absences');
 
 const STATUSES = ['Present', 'Absent', 'Excused', 'No Class'];
 
@@ -30,6 +31,7 @@ const sign = async (req, res) => {
   if (await attendance.find(req.user.id, c.id, today())) throw invalid('You already signed attendance for this class today.');
 
   await attendance.create(req.user.id, c.id, today(), status);
+  if (status === 'Absent') await warn(req.user.id, c);
   res.status(201).json({ ok: true });
 };
 

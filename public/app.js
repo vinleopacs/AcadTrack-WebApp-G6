@@ -54,6 +54,7 @@ const ICONS = {
   flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
   download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>',
+  alert: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17.5v.5"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'
 };
@@ -243,6 +244,7 @@ const classForm = () => ({
   start: value('newStart'),
   end: value('newEnd'),
   room: value('newRoom'),
+  maxAbsences: value('newMax'),
   color: (document.querySelector('[name=classColor]:checked') || {}).value
 });
 
@@ -590,7 +592,8 @@ const NOTE_ICONS = {
   DONE: 'check',
   CLASS: 'book',
   MATERIAL: 'file',
-  ANNOUNCE: 'flag'
+  ANNOUNCE: 'flag',
+  ABSENCE: 'alert'
 };
 
 const notificationsView = () => {
@@ -989,6 +992,23 @@ const calendarHtml = mine => {
     <p class="cal-legend">${Object.keys(ATT).map(k => `<span><em class="${ATT[k]}"></em>${k}</span>`).join('')}</p>`;
 };
 
+const absenceInfo = c => {
+  if (c.absenceLimit == null) return null;
+  const used = db.attendance.filter(a => a.studentId == state.user.id && a.classId == c.id && a.status === 'Absent').length;
+  return { used, limit: c.absenceLimit, left: c.absenceLimit - used };
+};
+
+const absenceWarnings = () => scheduleClasses()
+  .filter(c => !c.isDemo)
+  .map(c => ({ c, info: absenceInfo(c) }))
+  .filter(x => x.info && x.info.left <= 2)
+  .map(({ c, info }) => `
+    <div class="warn-row ${info.left <= 0 ? 'over' : ''}">
+      <span class="tile">${icon('alert', 20)}</span>
+      <span><b>${info.left > 0 ? `${info.left} absence${info.left === 1 ? '' : 's'} left in ${esc(shortCode(c))}` : info.left === 0 ? `No absences left in ${esc(shortCode(c))}` : `Over the absence limit in ${esc(shortCode(c))}`}</b>
+      <small>${info.used} of ${info.limit} used. ${info.left > 0 ? 'Go over the limit and you can be dropped from this class.' : 'Talk to your professor as soon as you can.'}</small></span>
+    </div>`).join('');
+
 const attendanceView = () => {
   const today = scheduleClasses().filter(c => !c.days || c.days.includes(new Date().getDay()));
   const history = db.attendance
@@ -1006,6 +1026,8 @@ const attendanceView = () => {
         <button class="btn soft" data-action="openLoad">${icon('file', 18)} Upload study load</button>
       </div>
     </header>
+
+    ${absenceWarnings() ? `<section class="panel warn">${absenceWarnings()}</section>` : ''}
 
     <section class="panel tracker">
       <div class="rate ${rateLevel(rate)}">
@@ -1040,9 +1062,10 @@ const attendanceView = () => {
       ${scheduleClasses().map(c => {
         const recs = history.filter(a => a.classId == c.id);
         const r = rateOf(recs);
+        const info = absenceInfo(c);
         return `
           <div class="class-rate">
-            <span class="name">${esc(c.name)}<small>${recs.length} signed</small></span>
+            <span class="name">${esc(c.name)}<small>${recs.length} signed${info ? ` · <span class="${info.left <= 2 ? 'warn-text' : ''}">${info.used} of ${info.limit} absences</span>` : ''}</small></span>
             <span class="bar"><i class="${rateLevel(r)}" style="width:${r || 0}%"></i></span>
             <b>${r === null ? '—' : r + '%'}</b>
           </div>`;
@@ -1152,6 +1175,8 @@ const homeView = () => {
     </section>
 
     <section class="stats">${stats.join('')}</section>
+
+    ${!teacher && absenceWarnings() ? `<section class="panel warn">${absenceWarnings()}</section>` : ''}
 
     <div class="home-grid">
       <div>
@@ -1478,6 +1503,7 @@ const classFields = d => `
   ${field('newStart', 'Start time', { value: d.start, type: 'time' })}
   ${field('newEnd', 'End time', { value: d.end, type: 'time' })}
   ${field('newRoom', 'Room', { value: d.room, placeholder: 'e.g. LB445TC', max: 30 })}
+  ${field('newMax', 'Max absences (optional)', { value: d.maxAbsences ?? '', type: 'number', placeholder: 'Leave blank for the school rule', max: 3 })}
   <fieldset class="swatches">
     <legend>Color</legend>
     ${TONES.map(([fg, bg], i) => `
@@ -1516,7 +1542,7 @@ const editClassModal = () => {
   const [code, title = ''] = c.name.split(' — ');
   return modal(
     'Edit class',
-    classFields({ code, group: c.group, title, days: c.dayText, start: toHHMM(c.start), end: toHHMM(c.end), room: c.room, color: c.color }),
+    classFields({ code, group: c.group, title, days: c.dayText, start: toHHMM(c.start), end: toHHMM(c.end), room: c.room, color: c.color, maxAbsences: c.maxAbsences }),
     CANCEL + '<button class="btn primary" data-action="updateClass">Save</button>'
   );
 };

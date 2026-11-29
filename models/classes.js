@@ -20,7 +20,8 @@ const map = r => {
     room: r.room,
     isDemo: r.is_demo,
     archived: r.archived,
-    color: r.color
+    color: r.color,
+    maxAbsences: r.max_absences
   };
   c.schedule = c.days ? `${c.dayText}, ${fmtMin(c.start)} – ${fmtMin(c.end)}${c.room ? ' · ' + c.room : ''}` : '';
   return c;
@@ -60,10 +61,10 @@ const demo = async () => map(await one('SELECT * FROM MST_CLASS WHERE IS_DEMO = 
 const joinCodeTaken = async code => !!(await one('SELECT 1 FROM MST_CLASS WHERE JOIN_CODE = $1', [code]));
 
 const create = async c => map(await one(`
-  INSERT INTO MST_CLASS (CODE, GROUP_NO, NAME, TEACHER_ID, FACULTY, JOIN_CODE, DAYS, DAY_TEXT, START_MIN, END_MIN, ROOM, IS_DEMO, COLOR)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+  INSERT INTO MST_CLASS (CODE, GROUP_NO, NAME, TEACHER_ID, FACULTY, JOIN_CODE, DAYS, DAY_TEXT, START_MIN, END_MIN, ROOM, IS_DEMO, COLOR, MAX_ABSENCES)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
   [c.code, c.group || '', c.name, c.teacherId || null, c.faculty || '', c.joinCode || null,
-    c.days ? c.days.join(',') : '', c.dayText || '', c.start ?? null, c.end ?? null, c.room || '', c.isDemo || 0, c.color ?? null]));
+    c.days ? c.days.join(',') : '', c.dayText || '', c.start ?? null, c.end ?? null, c.room || '', c.isDemo || 0, c.color ?? null, c.maxAbsences ?? null]));
 
 const update = async (id, c) => map(await one(`
   UPDATE MST_CLASS SET NAME = $2, TEACHER_ID = $3, JOIN_CODE = $4, DAYS = $5, DAY_TEXT = $6,
@@ -74,8 +75,8 @@ const update = async (id, c) => map(await one(`
 
 const edit = (id, c) => query(`
   UPDATE MST_CLASS SET CODE = $2, GROUP_NO = $3, NAME = $4, DAYS = $5, DAY_TEXT = $6,
-  START_MIN = $7, END_MIN = $8, ROOM = $9, COLOR = $10, UPDATE_DATE = now() WHERE CLASS_ID = $1`,
-  [id, c.code, c.group, c.name, c.days.join(','), c.dayText, c.start, c.end, c.room, c.color]);
+  START_MIN = $7, END_MIN = $8, ROOM = $9, COLOR = $10, MAX_ABSENCES = $11, UPDATE_DATE = now() WHERE CLASS_ID = $1`,
+  [id, c.code, c.group, c.name, c.days.join(','), c.dayText, c.start, c.end, c.room, c.color, c.maxAbsences ?? null]);
 
 const setTeacher = (id, teacherId, faculty) => tx(async client => {
   await client.query('UPDATE MST_CLASS SET TEACHER_ID = $2, FACULTY = $3, UPDATE_DATE = now() WHERE CLASS_ID = $1', [id, teacherId, faculty]);

@@ -7,6 +7,7 @@ const materials = require('../models/materials');
 const tasks = require('../models/tasks');
 const { classReminders, deadlineReminders } = require('../utils/reminders');
 const { enrollStudent } = require('./classController');
+const { limitFor } = require('../utils/absences');
 
 const getState = async (req, res) => {
   const me = req.user;
@@ -29,6 +30,7 @@ const getState = async (req, res) => {
     const ids = list.map(c => c.id);
 
     db.classes = list.map(classes.forClient);
+    if (me.role === 'Student') for (const c of db.classes) if (!c.teacherId) c.absenceLimit = await limitFor(c);
     const profIds = list.filter(c => c.teacherId).map(c => c.id);
     db.enrollments = me.role === 'Teacher'
       ? await classes.enrollments(ids)

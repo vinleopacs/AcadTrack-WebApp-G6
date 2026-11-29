@@ -17,7 +17,10 @@ const create = (studentId, classId, date, status) => query(`
   ON CONFLICT (STUDENT_ID, CLASS_ID, ATT_DATE) DO UPDATE SET STATUS = $4, DEL_FLG = 0, INSERT_DATE = now()`,
   [studentId, classId, date, status]);
 
+const countAbsent = async (studentId, classId) => +(await one(
+  "SELECT COUNT(*) AS n FROM TBL_ATTENDANCE WHERE STUDENT_ID = $1 AND CLASS_ID = $2 AND STATUS = 'Absent' AND DEL_FLG = 0", [studentId, classId])).n;
+
 const clearClassDay = (classId, date, studentId) =>
   query('UPDATE TBL_ATTENDANCE SET DEL_FLG = 1 WHERE CLASS_ID = $1 AND ATT_DATE = $2 AND STUDENT_ID = $3', [classId, date, studentId]);
 
-module.exports = { forStudent, find, create, clearClassDay };
+module.exports = { forStudent, find, create, countAbsent, clearClassDay };

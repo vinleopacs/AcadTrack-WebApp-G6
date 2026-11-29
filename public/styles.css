@@ -2686,3 +2686,50 @@ a.btn {
   padding: 24px 28px;
   color: var(--muted);
 }
+
+.panel.warn {
+  margin-bottom: 24px;
+}
+
+.warn-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.warn-row:first-child {
+  border-top: 0;
+}
+
+.warn-row .tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.warn-row.over .tile {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.warn-row b {
+  display: block;
+  font-weight: 600;
+}
+
+.warn-row small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.warn-text {
+  color: var(--amber);
+  font-weight: 600;
+}

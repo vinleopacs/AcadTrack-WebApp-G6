@@ -9,6 +9,7 @@ AcadTrack is a web app-based system for students, professors and administrators 
 - **Classes**: professors create a class by uploading a Markdown class list (course code, group, schedule, room and student emails), then edit or delete it, and add or remove students; students without an account yet stay pending and are added on their first sign-in. Students can also enter the join code; the professor approves or declines each request (or approves all at once)
 - **Classes before the professor joins**: students can add a class themselves (or from their study load) and use it for attendance and deadlines right away. When the professor creates the same course and group, those students show up as join requests, and a student who adds a class the professor already made is asked to join it automatically
 - **Attendance**: students upload their study load (text or screenshot) to set their class schedule, then sign Present, Absent, Excused or No Class from the start of class until 11:59 PM that day, with a 15-minute reminder before class and an attendance tracker
+- **Absence warnings**: each class has an absence limit (set by the professor, or 20% of an 18-week term by default). Students see how many absences they have left, and get a warning when they're two away from being dropped
 - **Study materials**: professors add, edit and delete files or links per class
 - **Deadlines**: professors post deadlines to a class; students see them alongside their own (quizzes, projects, anything) and tick them off. Everything due within two days triggers a reminder in the app and a digest email (students can turn email off on Profile). The server checks every 15 minutes
 - **Notifications** for new assignments, updates, deadlines, materials and upcoming classes
@@ -65,6 +66,7 @@ The tables are created automatically on the first start.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin account, created on first start; use **Forgot password?** to change it later |
 | `BREVO_API_KEY`, `MAIL_FROM` | [Brevo](https://www.brevo.com/) API key and a verified sender email, used to send password reset links. If not set, the link is printed in the server log |
 | `APP_URL` | Public site address used in reset links (e.g. `https://acadtrack-db30.onrender.com`) |
+| `ABSENCE_LIMIT_PERCENT`, `TERM_WEEKS` | Default absence limit when a professor doesn't set one (default `20` percent of `18` weeks) |
 | `DEMO_MODE` | `true` adds DEMO 101 for testing attendance |
 | `NODE_ENV` | `production` on the live server |
 

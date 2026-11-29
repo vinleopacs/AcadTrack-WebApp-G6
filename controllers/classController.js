@@ -104,6 +104,9 @@ const classInput = async (req, selfId = 0) => {
 
   if (taken && taken.id !== selfId) throw invalid('That course and group already has a class.');
 
+  const max = String(req.body.maxAbsences ?? '').trim();
+  if (max && !/^\d{1,3}$/.test(max)) throw invalid('Max absences must be a whole number.');
+
   return {
     code,
     group: groupNo,
@@ -113,6 +116,7 @@ const classInput = async (req, selfId = 0) => {
     start,
     end,
     room: String(room || '').trim().toUpperCase(),
+    maxAbsences: max ? +max : null,
     color: Number.isInteger(+req.body.color) && +req.body.color >= 0 && +req.body.color < 8 ? +req.body.color : null
   };
 };

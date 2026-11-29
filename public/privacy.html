@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy notice · AcadTrack</title>
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="privacy-page">
+    <a class="back" href="/">← Back to AcadTrack</a>
+    <article class="card privacy">
+      <h1>Privacy notice</h1>
+      <p class="sub">Last updated November 29, 2026</p>
+
+      <p>AcadTrack helps students and professors at <b class="school">your school</b> keep track of deadlines, attendance and class materials. This notice explains what we collect, why, and what you can do about it, in line with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li><b>Account details</b>: your name, school email, role, and your Google account ID if you sign in with Google. A profile photo only if you upload one.</li>
+        <li><b>Class information</b>: the classes you join or add, your class schedule and study load.</li>
+        <li><b>Attendance</b>: the status you sign for each class meeting.</li>
+        <li><b>Deadlines and check-ins</b>: deadlines you add or complete, and your weekly check-in answers.</li>
+        <li><b>Settings</b>: theme, email reminder choice, and, if you turn on phone notifications, your browser’s push address.</li>
+        <li><b>Usage</b>: which days you open AcadTrack, used only as totals (for example, “40 people used it today”).</li>
+      </ul>
+
+      <h2>Why we use it</h2>
+      <ul>
+        <li>To show you your classes, deadlines, attendance and materials.</li>
+        <li>To send reminders, absence warnings and class updates in the app, by email and by phone notification.</li>
+        <li>To let professors post materials and deadlines to the students in their classes.</li>
+        <li>To understand how much AcadTrack is used, as totals that don’t identify you.</li>
+      </ul>
+      <p>We don’t sell your data or use it for ads. AcadTrack does not record grades.</p>
+
+      <h2>Who can see what</h2>
+      <ul>
+        <li><b>Professors</b> see the names and emails of students in their classes. They don’t see your attendance records, your own deadlines or your check-ins.</li>
+        <li><b>Classmates</b> see your name and photo in classes you share.</li>
+        <li><b>Your weekly check-in</b> answers are only for you.</li>
+        <li><b>AcadTrack administrators</b> can see accounts and classes to manage the service.</li>
+      </ul>
+
+      <h2>Where it’s kept</h2>
+      <p>Your data is stored in a PostgreSQL database run by our hosting providers. Email reminders are sent through an email service, phone notifications through your browser’s push service, and Google handles Google sign-in. These services only get what they need to do their part.</p>
+
+      <h2>How long we keep it</h2>
+      <p>We keep your data while your account is active. When an account is closed, its data is deleted within 30 days, except where the school needs records to be kept longer.</p>
+
+      <h2>Your rights</h2>
+      <p>You can ask to see, correct, download or delete your data, and you can object to how it’s used. You can download a copy yourself from your Profile page at any time. For anything else, or to file a concern, contact us at <a class="contact" href="mailto:">your school’s AcadTrack administrator</a>. You can also reach the National Privacy Commission at privacy.gov.ph.</p>
+    </article>
+  </main>
+  <script>
+    fetch('/api/config').then(r => r.json()).then(c => {
+      document.querySelectorAll('.school').forEach(el => (el.textContent = c.schoolName));
+      if (c.privacyContact) {
+        const a = document.querySelector('.contact');
+        a.href = 'mailto:' + c.privacyContact;
+        a.textContent = c.privacyContact;
+      }
+    }).catch(() => {});
+  </script>
+</body>
+</html>

@@ -13,6 +13,8 @@ const tasks = require('../controllers/taskController');
 const analytics = require('../controllers/analyticsController');
 const schoolSettings = require('../controllers/settingsController');
 const checkins = require('../controllers/checkinController');
+const privacy = require('../controllers/privacyController');
+const { forbidden } = require('../utils/errors');
 
 const router = express.Router();
 
@@ -31,7 +33,12 @@ router.post('/password/forgot', loginLimit, wrap(auth.forgotPassword));
 router.post('/password/reset', loginLimit, wrap(auth.resetPassword));
 router.post('/logout', auth.logout);
 
+router.post('/consent', requireLogin, wrap(privacy.consent));
 router.get('/state', requireLogin, wrap(state.getState));
+
+router.use((req, res, next) => (req.user && !req.user.consentAt ? next(forbidden('Please accept the privacy notice first.')) : next()));
+
+router.get('/me/export', requireLogin, wrap(privacy.exportData));
 
 router.post('/classes', requireRole('Teacher'), wrap(classes.create));
 router.post('/classes/join', requireRole('Student'), wrap(classes.join));

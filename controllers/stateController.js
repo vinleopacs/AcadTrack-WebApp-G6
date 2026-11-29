@@ -15,6 +15,8 @@ const getState = async (req, res) => {
   const me = req.user;
   const db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], tasks: [], checkins: [], week: weekStart() };
 
+  if (!me.consentAt) return res.json({ user: { ...users.publicUser(me), theme: me.theme, accent: me.accent, consentAt: null }, db });
+
   if (me.role === 'Admin') {
     db.users = (await users.list()).map(users.publicUser);
     db.classes = await classes.overview();
@@ -59,7 +61,7 @@ const getState = async (req, res) => {
 
   db.notifications = await notifications.forUser(me.id);
 
-  res.json({ user: { ...users.publicUser(me), theme: me.theme, accent: me.accent, emailReminders: me.emailReminders }, db });
+  res.json({ user: { ...users.publicUser(me), theme: me.theme, accent: me.accent, emailReminders: me.emailReminders, consentAt: me.consentAt }, db });
 };
 
 module.exports = { getState };

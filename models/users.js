@@ -2,7 +2,7 @@ const { one, many, query } = require('./db');
 
 const SELECT = `
   SELECT u.USER_ID, u.NAME, u.EMAIL, u.PASSWORD_HASH, u.GOOGLE_ID, u.IS_ACTIVE, r.ROLE_NAME,
-    u.AVATAR IS NOT NULL AS HAS_AVATAR, u.AVATAR_DATE, u.THEME, u.ACCENT, u.EMAIL_REMINDERS
+    u.AVATAR IS NOT NULL AS HAS_AVATAR, u.AVATAR_DATE, u.THEME, u.ACCENT, u.EMAIL_REMINDERS, u.CONSENT_DATE
   FROM MST_USERS u JOIN MST_ROLES r ON r.ROLE_ID = u.ROLE_ID
   WHERE u.DEL_FLG = 0`;
 
@@ -17,7 +17,8 @@ const map = r => r && {
   avatar: r.has_avatar ? `/api/users/${r.user_id}/avatar?v=${new Date(r.avatar_date).getTime()}` : null,
   theme: r.theme,
   accent: r.accent,
-  emailReminders: r.email_reminders
+  emailReminders: r.email_reminders,
+  consentAt: r.consent_date
 };
 
 const publicUser = u => u && { id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, avatar: u.avatar };
@@ -66,8 +67,10 @@ const setLook = (id, theme, accent) =>
 const setEmailReminders = (id, on) =>
   query('UPDATE MST_USERS SET EMAIL_REMINDERS = $2, UPDATE_DATE = now() WHERE USER_ID = $1', [id, on ? 1 : 0]);
 
+const setConsent = id => query('UPDATE MST_USERS SET CONSENT_DATE = now(), UPDATE_DATE = now() WHERE USER_ID = $1', [id]);
+
 const countAdmins = async () => +(await one(`
   SELECT COUNT(*) AS n FROM MST_USERS u JOIN MST_ROLES r ON r.ROLE_ID = u.ROLE_ID
   WHERE u.DEL_FLG = 0 AND r.ROLE_NAME = 'Admin'`)).n;
 
-module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, setRole, toggle, avatar, setAvatar, setLook, setEmailReminders, countAdmins, publicUser };
+module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, setRole, toggle, avatar, setAvatar, setLook, setEmailReminders, setConsent, countAdmins, publicUser };

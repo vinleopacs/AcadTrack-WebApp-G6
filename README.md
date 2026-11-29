@@ -16,6 +16,7 @@ AcadTrack is a web app-based system for students, professors and administrators 
 - **Install as an app (PWA)**: AcadTrack can be installed to the home screen and opens like an app, with the main screens cached for slow connections. On Profile, users turn on phone notifications, so reminders, absence warnings and class updates arrive even when the app is closed (on iPhone, add it to the Home Screen first)
 - **Analytics** (admin): daily, weekly and monthly active users, reminders sent (and how many by email), classes created by professors and by students, and deadlines added, with charts for the last 7, 30 or 90 days and a CSV export
 - **School settings** (admin): school name, allowed email domain, the rule that decides who is a Student on first Google sign-in (with presets, a custom pattern and a tester), and the default absence limit. Nothing is hardcoded to one university
+- **Privacy notice and consent**: the first time anyone signs in, they see a short summary of what AcadTrack keeps, why, and who can see it, and must agree before using the app (in line with the Data Privacy Act of 2012, RA 10173). The full notice is at `/privacy`, and anyone can download their own data from Profile
 - **Notifications** for new assignments, updates, deadlines, materials and upcoming classes
 
 ## Planned
@@ -73,6 +74,7 @@ The tables are created automatically on the first start.
 | `APP_URL` | Public site address used in reset links (e.g. `https://acadtrack-db30.onrender.com`) |
 | `ABSENCE_LIMIT_PERCENT`, `TERM_WEEKS` | Starting default absence limit (default `20` percent of `18` weeks); change it later on the School page |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional keys for phone notifications. If not set, AcadTrack makes a pair on first start and keeps it in the database |
+| `PRIVACY_CONTACT` | Email shown on the privacy notice for data requests (defaults to `MAIL_FROM`) |
 | `DEMO_MODE` | `true` adds DEMO 101 for testing attendance |
 | `NODE_ENV` | `production` on the live server |
 

@@ -354,7 +354,8 @@ const authBody = () => state.resetToken ? `
     <button class="btn primary block" data-action="login">Sign in</button>
     ${googleBlock()}
     <p class="auth-switch wide-only">Student or professor? Just use <b>Sign in with Google</b> with your @${esc(config.domain)} account.</p>
-    <div class="login-hint narrow-only">No password? Sign in with your <b>@${esc(config.domain)}</b> Google account.</div>`;
+    <div class="login-hint narrow-only">No password? Sign in with your <b>@${esc(config.domain)}</b> Google account.</div>
+    <a class="privacy-link" href="/privacy" target="_blank">Privacy notice</a>`;
 
 const loginView = () => `
   <div class="login">
@@ -375,6 +376,25 @@ const loginView = () => `
       <div class="login-brand">${logo()}</div>
       <span class="login-pill">${esc(config.schoolName)}</span>
       ${authBody()}
+    </div>
+  </div>`;
+
+const consentView = () => `
+  <div class="login consent">
+    <div class="login-card">
+      <div class="login-brand">${logo()}</div>
+      <h1 class="auth-title">Before you start</h1>
+      <p class="auth-sub">Here’s how AcadTrack uses your information.</p>
+      <ul class="consent-list">
+        <li><b>What we keep:</b> your name and school email, your classes and schedule, attendance you sign, deadlines you add, and weekly check-ins.</li>
+        <li><b>Why:</b> to show your classes and send reminders, absence warnings and class updates in the app, by email or as phone notifications.</li>
+        <li><b>Who sees it:</b> professors see who is in their classes, not your attendance or your own deadlines. Check-ins are only for you.</li>
+        <li><b>Never:</b> we don’t sell your data, use it for ads, or record grades.</li>
+        <li><b>Your rights:</b> you can download your data from Profile any time, or ask for it to be corrected or deleted.</li>
+      </ul>
+      <label class="remember consent-check"><input id="consentBox" type="checkbox"> I’ve read the <a href="/privacy" target="_blank">privacy notice</a> and agree to how AcadTrack uses my information.</label>
+      <button class="btn primary block" data-action="acceptConsent">Continue</button>
+      <button class="link-btn" data-action="logout">Not now, log out</button>
     </div>
   </div>`;
 
@@ -1594,6 +1614,15 @@ const profileView = () => `
     <hr class="divider">
     <div class="label">Role</div>
     <div class="value">${state.user.role}</div>
+  </section>
+
+  <section class="card">
+    <div class="label">Your data</div>
+    <p class="modal-hint">You agreed to the privacy notice on ${formatStamp(state.user.consentAt)}.</p>
+    <div class="actions">
+      <a class="btn" href="/api/me/export" download>${icon('download', 18)} Download my data</a>
+      <a class="btn" href="/privacy" target="_blank">Read the privacy notice</a>
+    </div>
   </section>`;
 
 const PAGES = {
@@ -2021,7 +2050,7 @@ const saveSpot = () => {
 const render = () => {
   applyLook();
   saveSpot();
-  document.getElementById('app').innerHTML = state.user ? shell(PAGES[state.view]()) + modalHtml() : loginView();
+  document.getElementById('app').innerHTML = !state.user ? loginView() : !state.user.consentAt ? consentView() : shell(PAGES[state.view]()) + modalHtml();
 
   if (!state.user) {
     showGoogleButton();
@@ -2224,6 +2253,11 @@ const actions = {
 
   async google(credential) {
     await api('POST', '/auth/google', { credential });
+  },
+
+  async acceptConsent() {
+    if (!document.getElementById('consentBox').checked) throw new Invalid('Please check the box to continue.');
+    await api('POST', '/consent', { agree: true });
   },
 
   async logout() {

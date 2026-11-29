@@ -28,7 +28,7 @@ const saveSession = (req, user, remember) => new Promise((resolve, reject) => {
 
 const config = async (req, res) => {
   const s = await settings.get();
-  res.json({ googleClientId: CLIENT_ID || '', domain: s.domain, schoolName: s.schoolName, demo: process.env.DEMO_MODE === 'true' });
+  res.json({ googleClientId: CLIENT_ID || '', domain: s.domain, schoolName: s.schoolName, privacyContact: process.env.PRIVACY_CONTACT || process.env.MAIL_FROM || '', demo: process.env.DEMO_MODE === 'true' });
 };
 
 const adminLogin = async (req, res) => {

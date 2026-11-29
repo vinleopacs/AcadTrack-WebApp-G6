@@ -9,6 +9,7 @@ const attendance = require('../controllers/attendanceController');
 const assignments = require('../controllers/assignmentController');
 const materials = require('../controllers/materialController');
 const users = require('../controllers/userController');
+const tasks = require('../controllers/taskController');
 
 const router = express.Router();
 
@@ -48,12 +49,18 @@ router.put('/assignments/:id', requireRole('Teacher'), wrap(assignments.update))
 router.delete('/assignments/:id', requireRole('Teacher'), wrap(assignments.remove));
 router.post('/submissions/:id/complete', requireRole('Student'), wrap(assignments.complete));
 
+router.post('/tasks', requireRole('Student'), wrap(tasks.create));
+router.put('/tasks/:id', requireRole('Student'), wrap(tasks.update));
+router.delete('/tasks/:id', requireRole('Student'), wrap(tasks.remove));
+router.post('/tasks/:id/done', requireRole('Student'), wrap(tasks.toggle));
+
 router.post('/materials', requireRole('Teacher'), wrap(materials.create));
 router.put('/materials/:id', requireRole('Teacher'), wrap(materials.update));
 router.delete('/materials/:id', requireRole('Teacher'), wrap(materials.remove));
 router.get('/materials/:id/file', requireLogin, wrap(materials.download));
 
 router.put('/profile', requireLogin, wrap(users.updateLook));
+router.put('/profile/reminders', requireLogin, wrap(users.setReminders));
 router.put('/profile/photo', requireLogin, wrap(users.setPhoto));
 router.get('/users/:id/avatar', requireLogin, wrap(users.photo));
 

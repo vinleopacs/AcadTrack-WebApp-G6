@@ -54,13 +54,14 @@ const ICONS = {
   flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
   download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'
 };
 
 const icon = (name, size = 22) =>
   `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
 
-let db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [] };
+let db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], tasks: [] };
 
 let config = { googleClientId: '', domain: 'usc.edu.ph', demo: false };
 
@@ -295,6 +296,7 @@ const field = (id, label, { value = '', type = 'text', placeholder = '', max = 1
 const NAV = {
   Student: [
     ['home', 'Home', 'home'],
+    ['deadlines', 'Deadlines', 'calendar'],
     ['notifications', 'Notifications', 'bell'],
     ['attendance', 'Attendance', 'check'],
     ['classes', 'Classes', 'book'],
@@ -302,6 +304,7 @@ const NAV = {
   ],
   Teacher: [
     ['home', 'Home', 'home'],
+    ['deadlines', 'Deadlines', 'calendar'],
     ['notifications', 'Notifications', 'bell'],
     ['classes', 'Classes', 'book'],
     ['profile', 'Profile', 'user']
@@ -373,7 +376,7 @@ const shell = content => `
 
       <nav class="side-nav">
         ${NAV[state.user.role].map(([key, label, ic]) => `
-          <button class="nav ${state.view === key || (state.view === 'detail' && key === 'assignments') || (state.view === 'classDetail' && key === 'classes') ? 'active' : ''}"
+          <button class="nav ${state.view === key || (state.view === 'detail' && key === 'deadlines') || (state.view === 'classDetail' && key === 'classes') ? 'active' : ''}"
             data-action="nav" data-id="${key}">
             ${icon(ic)}
             <span>${label}</span>
@@ -422,10 +425,10 @@ const assignmentsView = () => {
   return `
     <header class="page-head">
       <div>
-        <h1>Assignments</h1>
-        <p class="sub">${teacher ? 'Manage what your students see.' : 'Everything due, in one place.'}</p>
+        <h1>Deadlines</h1>
+        <p class="sub">${teacher ? 'Post deadlines and your students get reminded before they’re due.' : 'Everything due, in one place.'}</p>
       </div>
-      ${teacher ? `<button class="btn primary grow" data-action="openPost">${icon('plus', 18)} Post assignment</button>` : ''}
+      ${teacher ? `<button class="btn primary grow" data-action="openPost">${icon('plus', 18)} Post deadline</button>` : ''}
     </header>
 
     <div class="toolbar">
@@ -461,7 +464,7 @@ const detailView = () => {
     : '';
 
   return `
-    <button class="back" data-action="nav" data-id="assignments">${icon('back', 18)} Back to assignments</button>
+    <button class="back" data-action="nav" data-id="deadlines">${icon('back', 18)} Back to deadlines</button>
 
     <section class="card">
       <div class="card-head">
@@ -505,6 +508,75 @@ const detailView = () => {
         ${doneButton}
       </div>
     </section>`;
+};
+
+const dueLabel = due => {
+  const n = Math.round((new Date(due + 'T00:00') - new Date(day(0) + 'T00:00')) / 864e5);
+  if (n < 0) return `Overdue · ${formatDate(due).replace(/, \d{4}$/, '')}`;
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  return n < 7 ? new Date(due + 'T00:00').toLocaleDateString('en-US', { weekday: 'long' }) : formatDate(due);
+};
+
+const deadlineItems = () => [
+  ...db.submissions
+    .filter(s => s.studentId == state.user.id && assignment(s.assignmentId))
+    .map(s => {
+      const a = assignment(s.assignmentId);
+      return { kind: 'assignment', id: a.id, subId: s.id, title: a.title, due: a.due, classId: a.classId, done: s.status === 'COMPLETED' };
+    }),
+  ...db.tasks.map(t => ({ kind: 'task', id: t.id, title: t.title, due: t.due, classId: t.classId, done: !!t.done, note: t.note }))
+].sort((x, y) => x.due.localeCompare(y.due));
+
+const deadlineRow = d => {
+  const c = d.classId && klass(d.classId);
+  const late = !d.done && d.due < day(0);
+  const check = d.kind === 'task'
+    ? `<button class="dl-check ${d.done ? 'on' : ''}" data-action="toggleTask" data-id="${d.id}" aria-label="${d.done ? 'Mark not done' : 'Mark done'}">${icon('check', 16)}</button>`
+    : d.done
+      ? `<span class="dl-check on">${icon('check', 16)}</span>`
+      : `<button class="dl-check" data-action="markDone" data-id="${d.subId}" aria-label="Mark completed">${icon('check', 16)}</button>`;
+
+  return `
+    <div class="dl-row ${d.done ? 'done' : ''}">
+      ${check}
+      <button class="dl-info" data-action="${d.kind === 'task' ? 'openTask' : 'open'}" data-id="${d.id}">
+        <b>${esc(d.title)}</b>
+        <small>${c ? esc(c.name.split(' — ')[0]) + ' · ' : ''}${d.kind === 'task' ? 'Added by you' : 'From your professor'}</small>
+      </button>
+      <span class="dl-due ${late ? 'late' : d.due <= day(1) && !d.done ? 'soon' : ''}">${dueLabel(d.due)}</span>
+    </div>`;
+};
+
+const deadlinesView = () => {
+  if (state.user.role === 'Teacher') return assignmentsView();
+
+  const all = deadlineItems();
+  const open = all.filter(d => !d.done);
+  const groups = [
+    ['Overdue', open.filter(d => d.due < day(0))],
+    ['This week', open.filter(d => d.due >= day(0) && d.due <= day(6))],
+    ['Later', open.filter(d => d.due > day(6))],
+    ['Done', all.filter(d => d.done).reverse().slice(0, 10)]
+  ];
+
+  return `
+    <header class="page-head">
+      <div>
+        <h1>Deadlines</h1>
+        <p class="sub">What your professors posted plus your own. You get reminded two days before.</p>
+      </div>
+      <button class="btn primary end" data-action="openTask">${icon('plus', 18)} Add deadline</button>
+    </header>
+
+    ${all.length ? groups.filter(g => g[1].length).map(([label, list]) => `
+      <div class="group-label">${label} · ${list.length}</div>
+      <section class="panel">${list.map(deadlineRow).join('')}</section>`).join('') : `
+      <div class="empty-state">
+        <span class="tile">${icon('calendar', 30)}</span>
+        <b>No deadlines yet</b>
+        <p>Add a quiz, project or anything else you need to finish, and AcadTrack will remind you before it’s due.</p>
+      </div>`}`;
 };
 
 const NOTE_ICONS = {
@@ -1080,6 +1152,12 @@ const homeView = () => {
       </div>
 
       <div>
+        ${teacher ? '' : `
+          <div class="group-label">Due soon <button class="link-btn" data-action="nav" data-id="deadlines">See all</button></div>
+          <section class="panel">
+            ${deadlineItems().filter(d => !d.done && d.due <= day(6)).slice(0, 4).map(deadlineRow).join('') || '<p class="empty">Nothing due this week.</p>'}
+          </section>`}
+
         <div class="group-label">Latest notifications <button class="link-btn" data-action="nav" data-id="notifications">See all</button></div>
         <section class="panel">
           ${notes.length ? notes.map(n => `
@@ -1232,6 +1310,11 @@ const profileView = () => `
     </fieldset>
   </section>
 
+  ${state.user.role === 'Admin' ? '' : `<section class="card">
+    <div class="label">Reminders</div>
+    <label class="toggle-row"><input id="emailReminders" type="checkbox"${state.user.emailReminders ? ' checked' : ''}><span>Email me about deadlines that are coming up</span></label>
+  </section>`}
+
   <section class="card">
     <div class="label">Name</div>
     <div class="value">${esc(displayName(state.user))}</div>
@@ -1246,6 +1329,7 @@ const profileView = () => `
 const PAGES = {
   home: homeView,
   assignments: assignmentsView,
+  deadlines: deadlinesView,
   detail: detailView,
   notifications: notificationsView,
   classes: classesView,
@@ -1436,6 +1520,29 @@ const rosterModal = () => {
   );
 };
 
+const taskModal = () => {
+  const t = db.tasks.find(x => x.id == state.editingTask) || {};
+  const options = [...myClasses(), ...scheduleClasses()].map(c =>
+    `<option value="${c.id}" ${t.classId == c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+
+  return modal(
+    t.id ? 'Edit deadline' : 'Add deadline',
+    `${field('taskTitle', 'What’s due?', { value: t.title, placeholder: 'e.g. Quiz 2, project proposal', max: 150 })}
+     <label class="field">
+       <span>Class (optional)</span>
+       <select id="taskClass"><option value="">No class</option>${options}</select>
+     </label>
+     ${field('taskDue', 'Due date', { value: t.due || day(1), type: 'date' })}
+     <label class="field">
+       <span>Note (optional)</span>
+       <textarea id="taskNote" maxlength="1000" placeholder="Anything to remember">${esc(t.note || '')}</textarea>
+     </label>
+     <p class="modal-hint">You get a reminder in the app and by email two days before it’s due.</p>`,
+    (t.id ? '<button class="btn danger" data-action="deleteTask">Delete</button>' : '') + CANCEL +
+      `<button class="btn primary" data-action="saveTask">${t.id ? 'Save' : 'Add'}</button>`
+  );
+};
+
 const materialModal = () => {
   const m = db.materials.find(x => x.id == state.editingMaterial) || {};
   return modal(
@@ -1571,6 +1678,9 @@ const modalHtml = () => {
 
     case 'material':
       return materialModal();
+
+    case 'task':
+      return taskModal();
 
     case 'viewer':
       return viewerModal();
@@ -1869,13 +1979,42 @@ const actions = {
   async confirmDelete() {
     await api('DELETE', `/assignments/${state.selected}`, {});
     state.modal = null;
-    state.view = 'assignments';
+    state.view = 'deadlines';
     toast('Assignment deleted');
   },
 
   async markDone(id) {
     await api('POST', `/submissions/${id}/complete`, {});
     toast('Marked as completed');
+  },
+
+  openTask(id) {
+    state.editingTask = id ? +id : null;
+    state.modal = 'task';
+  },
+
+  async saveTask() {
+    const body = { title: value('taskTitle').trim(), classId: +value('taskClass') || null, due: value('taskDue'), note: value('taskNote').trim() };
+    required(body.title, body.due);
+    await api(state.editingTask ? 'PUT' : 'POST', state.editingTask ? `/tasks/${state.editingTask}` : '/tasks', body);
+    toast(state.editingTask ? 'Deadline saved' : 'Deadline added');
+    state.modal = null;
+  },
+
+  async deleteTask() {
+    await api('DELETE', `/tasks/${state.editingTask}`, {});
+    state.modal = null;
+    toast('Deadline deleted');
+  },
+
+  async toggleTask(id) {
+    const r = await api('POST', `/tasks/${id}/done`, {});
+    if (r.done) toast('Nice, marked as done');
+  },
+
+  async saveReminders() {
+    await api('PUT', '/profile/reminders', { email: document.getElementById('emailReminders').checked });
+    toast('Reminder settings saved');
   },
 
   async approveRequest(id) {
@@ -1909,7 +2048,9 @@ const actions = {
     if (!n.read) await api('POST', `/notifications/${id}/read`, {});
 
     const c = n.classId && klass(n.classId);
-    if (n.assignmentId && assignment(n.assignmentId)) {
+    if (n.taskId) {
+      state.view = 'deadlines';
+    } else if (n.assignmentId && assignment(n.assignmentId)) {
       state.selected = n.assignmentId;
       state.view = 'detail';
     } else if (c && c.teacherId && myClasses().some(x => x.id == c.id)) {
@@ -2216,7 +2357,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 
@@ -2303,6 +2444,11 @@ document.addEventListener('change', e => {
     state.user.accent = +document.querySelector('input[name="accent"]:checked').value;
     applyLook();
     run('saveLook');
+    return;
+  }
+
+  if (e.target.id === 'emailReminders') {
+    run('saveReminders');
     return;
   }
 

@@ -64,6 +64,11 @@ const updateLook = async (req, res) => {
   res.json({ ok: true });
 };
 
+const setReminders = async (req, res) => {
+  await users.setEmailReminders(req.user.id, !!req.body.email);
+  res.json({ ok: true });
+};
+
 const setPhoto = async (req, res) => {
   const photo = req.body.photo ?? null;
   if (photo !== null && (typeof photo !== 'string' || photo.length > 400000 || !PHOTO.test(photo))) throw invalid('Use a JPG, PNG or WebP photo.');
@@ -97,4 +102,4 @@ const runReminders = async (req, res) => {
   res.json({ sent: await deadlineReminders() });
 };
 
-module.exports = { create, setPassword, setRole, toggle, updateLook, setPhoto, photo, readNotification, announce, runReminders };
+module.exports = { create, setPassword, setRole, toggle, updateLook, setReminders, setPhoto, photo, readNotification, announce, runReminders };

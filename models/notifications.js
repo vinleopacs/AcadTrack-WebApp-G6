@@ -4,6 +4,7 @@ const map = r => ({
   id: r.notification_id,
   userId: r.user_id,
   assignmentId: r.assignment_id,
+  taskId: r.task_id,
   classId: r.class_id,
   date: r.notif_date,
   title: r.title,
@@ -17,18 +18,19 @@ const forUser = async id =>
   (await many('SELECT * FROM TBL_NOTIFICATION WHERE USER_ID = $1 AND DEL_FLG = 0 ORDER BY INSERT_DATE DESC LIMIT 200', [id])).map(map);
 
 const create = (n, client) => (client || { query }).query(`
-  INSERT INTO TBL_NOTIFICATION (USER_ID, ASSIGNMENT_ID, CLASS_ID, NOTIF_DATE, TITLE, MESSAGE, NOTIF_TYPE)
-  VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-  [n.userId, n.assignmentId || null, n.classId || null, n.date || null, n.title, n.message || '', n.type]);
+  INSERT INTO TBL_NOTIFICATION (USER_ID, ASSIGNMENT_ID, CLASS_ID, NOTIF_DATE, TITLE, MESSAGE, NOTIF_TYPE, TASK_ID, EMAILED)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+  [n.userId, n.assignmentId || null, n.classId || null, n.date || null, n.title, n.message || '', n.type, n.taskId || null, n.emailed ? 1 : 0]);
 
 const createMany = async (list, client) => {
   for (const n of list) await create(n, client);
 };
 
-const exists = async (userId, type, { assignmentId = null, classId = null, date = null }) => !!(await one(`
+const exists = async (userId, type, { assignmentId = null, classId = null, date = null, taskId = null }) => !!(await one(`
   SELECT 1 FROM TBL_NOTIFICATION WHERE USER_ID = $1 AND NOTIF_TYPE = $2 AND DEL_FLG = 0
-  AND ($3::int IS NULL OR ASSIGNMENT_ID = $3) AND ($4::int IS NULL OR CLASS_ID = $4) AND ($5::date IS NULL OR NOTIF_DATE = $5)`,
-  [userId, type, assignmentId, classId, date]));
+  AND ($3::int IS NULL OR ASSIGNMENT_ID = $3) AND ($4::int IS NULL OR CLASS_ID = $4) AND ($5::date IS NULL OR NOTIF_DATE = $5)
+  AND ($6::int IS NULL OR TASK_ID = $6)`,
+  [userId, type, assignmentId, classId, date, taskId]));
 
 const broadcast = async (title, message, role) => (await query(`
   INSERT INTO TBL_NOTIFICATION (USER_ID, TITLE, MESSAGE, NOTIF_TYPE)

@@ -2587,3 +2587,97 @@ a.btn {
     display: block;
   }
 }
+
+.dl-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.group-label + .panel .dl-row:first-child,
+.panel > .dl-row:first-child {
+  border-top: 0;
+}
+
+.dl-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  color: transparent;
+}
+
+.dl-check:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dl-check.on {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.dl-info {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.dl-info b {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-info small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dl-row.done .dl-info b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.dl-due {
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dl-due.soon {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.dl-due.late {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+.toggle-row input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}

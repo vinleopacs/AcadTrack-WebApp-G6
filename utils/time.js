@@ -6,6 +6,10 @@ const today = () => localDate(new Date());
 
 const addDays = n => localDate(new Date(Date.now() + n * 864e5));
 
+const weekStart = () => addDays(-((new Date().getDay() + 6) % 7));
+
+const weekEnd = () => addDays(6 - ((new Date().getDay() + 6) % 7));
+
 const nowMin = () => new Date().getHours() * 60 + new Date().getMinutes();
 
 const weekday = () => new Date().getDay();
@@ -21,4 +25,4 @@ const parseDays = text => {
   return found ? { days: found.map(d => DAYS[d]), dayText: found.join(' ') } : null;
 };
 
-module.exports = { today, addDays, nowMin, weekday, fmtMin, parseDays };
+module.exports = { today, addDays, weekStart, weekEnd, nowMin, weekday, fmtMin, parseDays };

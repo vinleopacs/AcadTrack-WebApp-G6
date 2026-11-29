@@ -4,7 +4,8 @@ const notifications = require('../models/notifications');
 const tasks = require('../models/tasks');
 const users = require('../models/users');
 const { sendMail, reminderEmail } = require('./mail');
-const { today, addDays, nowMin, weekday, fmtMin } = require('./time');
+const checkins = require('../models/checkins');
+const { today, addDays, weekStart, weekEnd, nowMin, weekday, fmtMin } = require('./time');
 
 const appUrl = () => process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`;
 
@@ -70,4 +71,22 @@ const deadlineReminders = async (studentId = null) => {
   return [...digest.values()].reduce((n, items) => n + items.length, 0);
 };
 
-module.exports = { classReminders, deadlineReminders };
+const weeklyCheckins = async () => {
+  if (new Date().getHours() < 7) return 0;
+  const week = weekStart();
+  const rows = await checkins.missing(week);
+
+  for (const { user_id: userId } of rows) {
+    const due = [
+      ...(await assignments.pendingDueBetween(week, weekEnd())).filter(r => r.student_id === userId),
+      ...(await tasks.pendingDueBetween(week, weekEnd())).filter(r => r.student_id === userId)
+    ].length;
+    await notifications.create({
+      userId, date: week, type: 'CHECKIN', title: 'Your weekly check-in is ready.',
+      message: due ? `${due} thing${due === 1 ? ' is' : 's are'} due this week. Take a minute to plan it.` : 'Nothing due yet this week. Take a minute to plan it.'
+    });
+  }
+  return rows.length;
+};
+
+module.exports = { classReminders, deadlineReminders, weeklyCheckins };

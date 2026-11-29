@@ -2822,3 +2822,77 @@ a.btn {
 .app-row .btn {
   flex: none;
 }
+
+.checkin-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 0 0 24px;
+  padding: 18px 24px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.checkin-card > span:nth-child(2) {
+  flex: 1;
+}
+
+.checkin-card b {
+  display: block;
+  font-weight: 600;
+}
+
+.checkin-card small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.checkin-card .tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.stats + .checkin-card {
+  margin-top: 8px;
+}
+
+.checkin .mood {
+  margin-top: 12px;
+}
+
+.checkin-list {
+  margin: 8px -24px 4px;
+}
+
+.checkin .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 0 16px;
+}
+
+.chip-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--field);
+  font-size: 14px;
+}

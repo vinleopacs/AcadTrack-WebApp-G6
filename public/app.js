@@ -63,7 +63,7 @@ const ICONS = {
 const icon = (name, size = 22) =>
   `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
 
-let db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], tasks: [] };
+let db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], tasks: [], checkins: [], week: '' };
 
 let config = { googleClientId: '', domain: 'usc.edu.ph', schoolName: 'University of San Carlos', demo: false };
 
@@ -385,7 +385,7 @@ const shell = content => `
 
       <nav class="side-nav">
         ${NAV[state.user.role].map(([key, label, ic]) => `
-          <button class="nav ${state.view === key || (state.view === 'detail' && key === 'deadlines') || (state.view === 'classDetail' && key === 'classes') ? 'active' : ''}"
+          <button class="nav ${state.view === key || ((state.view === 'detail' || state.view === 'checkin') && key === 'deadlines') || (state.view === 'classDetail' && key === 'classes') ? 'active' : ''}"
             data-action="nav" data-id="${key}">
             ${icon(ic)}
             <span>${label}</span>
@@ -578,6 +578,8 @@ const deadlinesView = () => {
       <button class="btn primary end" data-action="openTask">${icon('plus', 18)} Add deadline</button>
     </header>
 
+    ${checkinCard()}
+
     ${all.length ? groups.filter(g => g[1].length).map(([label, list]) => `
       <div class="group-label">${label} · ${list.length}</div>
       <section class="panel">${list.map(deadlineRow).join('')}</section>`).join('') : `
@@ -588,6 +590,78 @@ const deadlinesView = () => {
       </div>`}`;
 };
 
+const MOODS = ['Rough', 'Okay', 'Good', 'Great'];
+
+const addTo = (date, n) => localDate(new Date(new Date(date + 'T00:00').getTime() + n * 864e5 + 36e5));
+
+const thisCheckin = () => db.checkins.find(c => c.week === db.week);
+
+const weekDeadlines = (start = db.week) => deadlineItems().filter(d => d.due >= start && d.due <= addTo(start, 6));
+
+const checkinCard = () => {
+  if (state.user.role !== 'Student' || thisCheckin()) return '';
+  const due = weekDeadlines().filter(d => !d.done).length;
+  return `
+    <button class="checkin-card" data-action="nav" data-id="checkin">
+      <span class="tile">${icon('pencil', 20)}</span>
+      <span><b>Your weekly check-in</b><small>${due ? `${plural(due, 'thing')} due this week.` : 'Nothing due yet this week.'} Take a minute to plan it.</small></span>
+      <span class="btn primary">Start</span>
+    </button>`;
+};
+
+const checkinView = () => {
+  const c = thisCheckin() || {};
+  const items = weekDeadlines();
+  const last = db.checkins.filter(x => x.week < db.week).slice(0, 6);
+  const lastWeek = weekDeadlines(addTo(db.week, -7));
+  const focus = c.focus ?? '';
+
+  return `
+    <header class="page-head">
+      <div>
+        <h1>Weekly check-in</h1>
+        <p class="sub">Week of ${formatDate(db.week)}. Two minutes to look back and plan what’s due.</p>
+      </div>
+    </header>
+
+    <section class="card checkin">
+      <div class="label">How did last week go?${lastWeek.length ? ` You finished ${lastWeek.filter(d => d.done).length} of ${plural(lastWeek.length, 'deadline')}.` : ''}</div>
+      <div class="seg mood">
+        ${MOODS.map((m, i) => `<label><input type="radio" name="mood" value="${i + 1}"${c.mood === i + 1 ? ' checked' : ''}><span>${m}</span></label>`).join('')}
+      </div>
+
+      <hr class="divider">
+
+      <div class="label">Due this week</div>
+      ${items.length ? `<div class="checkin-list">${items.map(deadlineRow).join('')}</div>` : '<p class="modal-hint">Nothing due this week yet.</p>'}
+      <button class="link-btn" data-action="openTask">${icon('plus', 16)} Add something that’s due</button>
+
+      <hr class="divider">
+
+      <label class="field">
+        <span>What’s your top priority this week?</span>
+        <input id="checkFocus" value="${esc(focus)}" maxlength="300" placeholder="e.g. Finish the research paper draft by Thursday">
+      </label>
+      ${items.filter(d => !d.done).length ? `<div class="chips">${items.filter(d => !d.done).slice(0, 4).map(d => `<button class="chip-btn" data-action="pickFocus" data-id="${esc(d.title)}">${esc(d.title)}</button>`).join('')}</div>` : ''}
+      <label class="field">
+        <span>Anything you’re worried about? (optional)</span>
+        <textarea id="checkWorry" maxlength="500" placeholder="Only you can see this">${esc(c.worry || '')}</textarea>
+      </label>
+
+      <div class="actions"><button class="btn primary" data-action="saveCheckin">${c.id ? 'Update check-in' : 'Save check-in'}</button></div>
+    </section>
+
+    ${last.length ? `
+      <div class="group-label">Past weeks</div>
+      <section class="panel">
+        ${last.map(x => `
+          <div class="user-row">
+            <div class="info">${esc(x.focus || 'No priority set')}<small>Week of ${formatDate(x.week)}</small></div>
+            <span class="role">${MOODS[x.mood - 1]}</span>
+          </div>`).join('')}
+      </section>` : ''}`;
+};
+
 const NOTE_ICONS = {
   REMINDER: 'clock',
   UPDATE: 'pencil',
@@ -596,7 +670,8 @@ const NOTE_ICONS = {
   CLASS: 'book',
   MATERIAL: 'file',
   ANNOUNCE: 'flag',
-  ABSENCE: 'alert'
+  ABSENCE: 'alert',
+  CHECKIN: 'pencil'
 };
 
 const notificationsView = () => {
@@ -1179,6 +1254,8 @@ const homeView = () => {
 
     <section class="stats">${stats.join('')}</section>
 
+    ${teacher ? '' : checkinCard()}
+
     ${!teacher && absenceWarnings() ? `<section class="panel warn">${absenceWarnings()}</section>` : ''}
 
     <div class="home-grid">
@@ -1523,6 +1600,7 @@ const PAGES = {
   home: homeView,
   assignments: assignmentsView,
   deadlines: deadlinesView,
+  checkin: checkinView,
   detail: detailView,
   notifications: notificationsView,
   classes: classesView,
@@ -2268,6 +2346,18 @@ const actions = {
     toast('Reminder settings saved');
   },
 
+  pickFocus(title) {
+    document.getElementById('checkFocus').value = title;
+  },
+
+  async saveCheckin() {
+    const mood = document.querySelector('input[name="mood"]:checked');
+    if (!mood) throw new Invalid('Pick how last week went.');
+    await api('POST', '/checkins', { mood: +mood.value, focus: value('checkFocus').trim(), worry: value('checkWorry').trim() });
+    state.view = 'deadlines';
+    toast('Check-in saved. Have a good week!');
+  },
+
   openSelfClass() {
     state.modal = 'selfClass';
   },
@@ -2324,7 +2414,9 @@ const actions = {
     if (!n.read) await api('POST', `/notifications/${id}/read`, {});
 
     const c = n.classId && klass(n.classId);
-    if (n.taskId) {
+    if (n.type === 'CHECKIN') {
+      state.view = 'checkin';
+    } else if (n.taskId) {
       state.view = 'deadlines';
     } else if (n.assignmentId && assignment(n.assignmentId)) {
       state.selected = n.assignmentId;
@@ -2670,7 +2762,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['pushOn', 'pushOff', 'installApp', 'loadSettings', 'loadAnalytics', 'exportAnalytics', 'pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['pickFocus', 'pushOn', 'pushOff', 'installApp', 'loadSettings', 'loadAnalytics', 'exportAnalytics', 'pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 

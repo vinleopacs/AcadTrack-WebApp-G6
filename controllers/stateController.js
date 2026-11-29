@@ -5,13 +5,15 @@ const notifications = require('../models/notifications');
 const attendance = require('../models/attendance');
 const materials = require('../models/materials');
 const tasks = require('../models/tasks');
+const checkins = require('../models/checkins');
+const { weekStart } = require('../utils/time');
 const { classReminders, deadlineReminders } = require('../utils/reminders');
 const { enrollStudent } = require('./classController');
 const { limitFor } = require('../utils/absences');
 
 const getState = async (req, res) => {
   const me = req.user;
-  const db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], tasks: [] };
+  const db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], tasks: [], checkins: [], week: weekStart() };
 
   if (me.role === 'Admin') {
     db.users = (await users.list()).map(users.publicUser);
@@ -43,6 +45,7 @@ const getState = async (req, res) => {
     db.attendance = me.role === 'Student' ? await attendance.forStudent(me.id) : [];
     db.materials = await materials.forClasses(ids);
     db.tasks = me.role === 'Student' ? await tasks.forStudent(me.id) : [];
+    db.checkins = me.role === 'Student' ? await checkins.forStudent(me.id) : [];
 
     const people = new Set([me.id, ...list.map(c => c.teacherId).filter(Boolean), ...db.assignments.map(a => a.teacherId)]);
     if (me.role === 'Teacher') db.enrollments.concat(db.requests.map(r => [r[1]])).forEach(e => people.add(e[0]));

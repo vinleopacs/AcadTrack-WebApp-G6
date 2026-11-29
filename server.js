@@ -9,7 +9,7 @@ const { pool } = require('./models/db');
 const { loadUser } = require('./middleware/auth');
 const setup = require('./config/setup');
 const api = require('./routes/api');
-const { deadlineReminders } = require('./utils/reminders');
+const { deadlineReminders, weeklyCheckins } = require('./utils/reminders');
 const push = require('./utils/push');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -59,7 +59,7 @@ setup()
   .then(push.init)
   .then(() => {
     app.listen(PORT, HOST, () => console.log(`AcadTrack is running at http://localhost:${PORT}`));
-    const remind = () => deadlineReminders().catch(err => console.error('Reminders failed:', err.message));
+    const remind = () => deadlineReminders().then(weeklyCheckins).catch(err => console.error('Reminders failed:', err.message));
     remind();
     setInterval(remind, 15 * 60 * 1000);
   })

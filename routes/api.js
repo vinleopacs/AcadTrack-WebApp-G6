@@ -12,6 +12,7 @@ const users = require('../controllers/userController');
 const tasks = require('../controllers/taskController');
 const analytics = require('../controllers/analyticsController');
 const schoolSettings = require('../controllers/settingsController');
+const checkins = require('../controllers/checkinController');
 
 const router = express.Router();
 
@@ -58,6 +59,8 @@ router.post('/tasks', requireRole('Student'), wrap(tasks.create));
 router.put('/tasks/:id', requireRole('Student'), wrap(tasks.update));
 router.delete('/tasks/:id', requireRole('Student'), wrap(tasks.remove));
 router.post('/tasks/:id/done', requireRole('Student'), wrap(tasks.toggle));
+
+router.post('/checkins', requireRole('Student'), wrap(checkins.save));
 
 router.post('/materials', requireRole('Teacher'), wrap(materials.create));
 router.put('/materials/:id', requireRole('Teacher'), wrap(materials.update));

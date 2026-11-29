@@ -1436,6 +1436,33 @@ const testPattern = () => {
   }
 };
 
+const pushState = () => {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return /iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone ? 'ios' : 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  return state.pushOn ? 'on' : 'off';
+};
+
+const appCard = () => {
+  const p = pushState();
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const pushLine = {
+    on: '<span>Notifications are on for this device.</span><button class="btn" data-action="pushOff">Turn off</button>',
+    off: '<span>Get deadlines, absence warnings and class updates as phone notifications.</span><button class="btn primary" data-action="pushOn">Turn on</button>',
+    blocked: '<span>Notifications are blocked. Allow them for this site in your browser settings.</span>',
+    ios: '<span>On iPhone, add AcadTrack to your Home Screen first (Share → Add to Home Screen), then turn notifications on here.</span>',
+    unsupported: '<span>This browser can’t show notifications.</span>'
+  }[p];
+
+  return `
+    <section class="card">
+      <div class="label">AcadTrack app</div>
+      ${standalone ? '' : `<div class="app-row">${state.installPrompt
+        ? '<span>Install AcadTrack on this device so it opens like an app.</span><button class="btn" data-action="installApp">Install</button>'
+        : '<span>To install, use your browser’s “Install app” or “Add to Home Screen” option.</span>'}</div>`}
+      <div class="app-row">${pushLine}</div>
+    </section>`;
+};
+
 const ACCENTS = ['#5b4785', '#4a4fa8', '#3d5ab0', '#6a3fa6', '#7b3d9c', '#8c4a94'];
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 
@@ -1473,6 +1500,8 @@ const profileView = () => `
         </label>`).join('')}
     </fieldset>
   </section>
+
+  ${appCard()}
 
   ${state.user.role === 'Admin' ? '' : `<section class="card">
     <div class="label">Reminders</div>
@@ -2208,6 +2237,32 @@ const actions = {
     if (r.done) toast('Nice, marked as done');
   },
 
+  async pushOn() {
+    if (await Notification.requestPermission() !== 'granted') throw new Invalid('Notifications weren’t allowed.');
+    const reg = await navigator.serviceWorker.ready;
+    const { key } = await api('GET', '/push/key');
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await api('POST', '/push/subscribe', { subscription: sub.toJSON() });
+    state.pushOn = true;
+    toast('Notifications turned on');
+  },
+
+  async pushOff() {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) {
+      await api('POST', '/push/unsubscribe', { endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+    state.pushOn = false;
+    toast('Notifications turned off');
+  },
+
+  async installApp() {
+    state.installPrompt.prompt();
+    await state.installPrompt.userChoice;
+    state.installPrompt = null;
+  },
+
   async saveReminders() {
     await api('PUT', '/profile/reminders', { email: document.getElementById('emailReminders').checked });
     toast('Reminder settings saved');
@@ -2615,7 +2670,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['loadSettings', 'loadAnalytics', 'exportAnalytics', 'pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['pushOn', 'pushOff', 'installApp', 'loadSettings', 'loadAnalytics', 'exportAnalytics', 'pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 
@@ -2777,6 +2832,22 @@ document.addEventListener('keydown', e => {
     run(state.resetToken ? 'resetPassword' : state.forgot ? 'sendReset' : 'login');
   }
 });
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  state.installPrompt = e;
+  if (state.user && state.view === 'profile' && !busy()) render();
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js')
+    .then(reg => reg.pushManager && reg.pushManager.getSubscription())
+    .then(sub => {
+      state.pushOn = !!sub;
+      if (sub && state.user) api('POST', '/push/subscribe', { subscription: sub.toJSON() }).catch(() => {});
+    })
+    .catch(() => {});
+}
 
 (async () => {
   state.resetToken = new URLSearchParams(location.search).get('reset');

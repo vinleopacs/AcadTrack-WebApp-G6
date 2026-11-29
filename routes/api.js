@@ -69,6 +69,10 @@ router.put('/profile/reminders', requireLogin, wrap(users.setReminders));
 router.put('/profile/photo', requireLogin, wrap(users.setPhoto));
 router.get('/users/:id/avatar', requireLogin, wrap(users.photo));
 
+router.get('/push/key', requireLogin, users.pushKey);
+router.post('/push/subscribe', requireLogin, wrap(users.pushSubscribe));
+router.post('/push/unsubscribe', requireLogin, wrap(users.pushUnsubscribe));
+
 router.post('/notifications/:id/read', requireLogin, wrap(users.readNotification));
 
 router.post('/users', requireRole('Admin'), wrap(users.create));

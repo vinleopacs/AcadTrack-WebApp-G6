@@ -2805,3 +2805,20 @@ a.btn {
 .settings .modal-hint {
   margin-bottom: 16px;
 }
+
+.app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.app-row span {
+  color: var(--muted);
+}
+
+.app-row .btn {
+  flex: none;
+}

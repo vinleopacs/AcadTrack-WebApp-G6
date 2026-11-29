@@ -12,6 +12,7 @@ AcadTrack is a web app-based system for students, professors and administrators 
 - **Absence warnings**: each class has an absence limit (set by the professor, or 20% of an 18-week term by default). Students see how many absences they have left, and get a warning when they're two away from being dropped
 - **Study materials**: professors add, edit and delete files or links per class
 - **Deadlines**: professors post deadlines to a class; students see them alongside their own (quizzes, projects, anything) and tick them off. Everything due within two days triggers a reminder in the app and a digest email (students can turn email off on Profile). The server checks every 15 minutes
+- **Install as an app (PWA)**: AcadTrack can be installed to the home screen and opens like an app, with the main screens cached for slow connections. On Profile, users turn on phone notifications, so reminders, absence warnings and class updates arrive even when the app is closed (on iPhone, add it to the Home Screen first)
 - **Analytics** (admin): daily, weekly and monthly active users, reminders sent (and how many by email), classes created by professors and by students, and deadlines added, with charts for the last 7, 30 or 90 days and a CSV export
 - **School settings** (admin): school name, allowed email domain, the rule that decides who is a Student on first Google sign-in (with presets, a custom pattern and a tester), and the default absence limit. Nothing is hardcoded to one university
 - **Notifications** for new assignments, updates, deadlines, materials and upcoming classes
@@ -30,6 +31,7 @@ AcadTrack is a web app-based system for students, professors and administrators 
 | Login | Google Identity Services, `google-auth-library`, `express-session` + `connect-pg-simple`, `bcryptjs` |
 | Frontend | HTML, CSS, JavaScript (`public/`) |
 | Screenshot reading | Tesseract.js (in the browser) |
+| App install and push | Web app manifest, service worker, `web-push` |
 
 ## Project Structure
 
@@ -69,6 +71,7 @@ The tables are created automatically on the first start.
 | `BREVO_API_KEY`, `MAIL_FROM` | [Brevo](https://www.brevo.com/) API key and a verified sender email, used to send password reset links. If not set, the link is printed in the server log |
 | `APP_URL` | Public site address used in reset links (e.g. `https://acadtrack-db30.onrender.com`) |
 | `ABSENCE_LIMIT_PERCENT`, `TERM_WEEKS` | Starting default absence limit (default `20` percent of `18` weeks); change it later on the School page |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional keys for phone notifications. If not set, AcadTrack makes a pair on first start and keeps it in the database |
 | `DEMO_MODE` | `true` adds DEMO 101 for testing attendance |
 | `NODE_ENV` | `production` on the live server |
 

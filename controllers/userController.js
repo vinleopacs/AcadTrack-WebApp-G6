@@ -4,6 +4,7 @@ const classes = require('../models/classes');
 const notifications = require('../models/notifications');
 const { invalid, forbidden, notFound, required } = require('../utils/errors');
 const { deadlineReminders } = require('../utils/reminders');
+const push = require('../utils/push');
 
 const ROLES = ['Student', 'Teacher', 'Admin'];
 const THEMES = ['system', 'light', 'dark'];
@@ -98,8 +99,22 @@ const announce = async (req, res) => {
   res.json({ sent: await notifications.broadcast(title, message, audience) });
 };
 
+const pushKey = (req, res) => res.json({ key: push.key() });
+
+const pushSubscribe = async (req, res) => {
+  const sub = req.body.subscription || {};
+  if (!/^https:\/\//.test(String(sub.endpoint || '')) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) throw invalid('Could not turn on notifications. Please try again.');
+  await push.subscribe(req.user.id, sub);
+  res.json({ ok: true });
+};
+
+const pushUnsubscribe = async (req, res) => {
+  await push.unsubscribe(req.user.id, String(req.body.endpoint || ''));
+  res.json({ ok: true });
+};
+
 const runReminders = async (req, res) => {
   res.json({ sent: await deadlineReminders() });
 };
 
-module.exports = { create, setPassword, setRole, toggle, updateLook, setReminders, setPhoto, photo, readNotification, announce, runReminders };
+module.exports = { create, setPassword, setRole, toggle, updateLook, setReminders, setPhoto, photo, readNotification, announce, runReminders, pushKey, pushSubscribe, pushUnsubscribe };

@@ -10,6 +10,7 @@ const { loadUser } = require('./middleware/auth');
 const setup = require('./config/setup');
 const api = require('./routes/api');
 const { deadlineReminders } = require('./utils/reminders');
+const push = require('./utils/push');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -37,6 +38,7 @@ app.use(session({
 
 app.use(loadUser);
 app.use('/api', api);
+app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public', 'sw.js')));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
@@ -54,6 +56,7 @@ app.use((err, req, res, next) => {
 });
 
 setup()
+  .then(push.init)
   .then(() => {
     app.listen(PORT, HOST, () => console.log(`AcadTrack is running at http://localhost:${PORT}`));
     const remind = () => deadlineReminders().catch(err => console.error('Reminders failed:', err.message));

@@ -32,10 +32,13 @@ router.get('/state', requireLogin, wrap(state.getState));
 
 router.post('/classes', requireRole('Teacher'), wrap(classes.create));
 router.post('/classes/join', requireRole('Student'), wrap(classes.join));
+router.post('/classes/self', requireRole('Student'), wrap(classes.addSelf));
+router.delete('/classes/:id/self', requireRole('Student'), wrap(classes.removeSelf));
 router.put('/classes/:id', requireRole('Teacher'), wrap(classes.update));
 router.delete('/classes/:id', requireRole('Teacher'), wrap(classes.remove));
 router.delete('/classes/:id/students/:studentId', requireRole('Teacher'), wrap(classes.removeStudent));
 router.post('/classes/:id/invites/remove', requireRole('Teacher'), wrap(classes.removeInvite));
+router.post('/classes/:id/requests/approve-all', requireRole('Teacher'), wrap(classes.approveAll));
 router.post('/classes/:id/requests/:studentId/approve', requireRole('Teacher'), wrap(classes.approve));
 router.post('/classes/:id/requests/:studentId/decline', requireRole('Teacher'), wrap(classes.decline));
 router.post('/classes/:id/roster', requireRole('Teacher'), wrap(classes.roster));

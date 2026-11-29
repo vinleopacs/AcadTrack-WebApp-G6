@@ -43,6 +43,40 @@ const enrollStudent = async (studentId, classId) => {
   }
 };
 
+const label = c => `${c.name}${c.group ? ` · Group ${c.group}` : ''}`;
+
+const linkToProf = async (student, self) => {
+  const prof = await classes.byCodeGroup(self.code, self.group, true);
+  if (!prof || await classes.isEnrolled(student.id, prof.id) || await classes.hasRequest(prof.id, student.id)) return;
+
+  if (await classes.isInvited(prof.id, student.email)) {
+    await enrollStudent(student.id, prof.id);
+    await classes.uninvite(prof.id, student.email);
+    return;
+  }
+
+  await classes.request(prof.id, student.id);
+  await notifications.create({
+    userId: prof.teacherId, classId: prof.id, title: `${student.name} wants to join ${label(prof)}.`, message: 'They added this class from their study load. Open the class to approve or decline.', type: 'CLASS'
+  });
+};
+
+const mergeSelfClass = async (c, teacher) => {
+  const self = await classes.byCodeGroup(c.code, c.group, false);
+  if (!self) return 0;
+
+  let n = 0;
+  for (const id of await classes.studentIds(self.id)) {
+    if (await classes.isEnrolled(id, c.id) || await classes.hasRequest(c.id, id)) continue;
+    await classes.request(c.id, id);
+    await notifications.create({
+      userId: id, classId: null, title: `Prof. ${teacher.name} created ${label(c)} on AcadTrack.`, message: 'You already had this class, so we asked to add you. You’ll get its materials once your professor approves.', type: 'CLASS'
+    });
+    n++;
+  }
+  return n;
+};
+
 const ownClass = async (req, id) => {
   const c = await classes.byId(id);
   if (!c) throw notFound('Class not found.');
@@ -114,8 +148,9 @@ const create = async (req, res) => {
   }
   const c = await classes.create({ ...fields, teacherId: req.user.id, joinCode: await newJoinCode(), faculty: req.user.name });
   const result = await addStudents(c, req.body.text);
+  const fromStudents = await mergeSelfClass(c, req.user);
 
-  res.status(201).json({ id: c.id, joinCode: c.joinCode, ...result });
+  res.status(201).json({ id: c.id, joinCode: c.joinCode, fromStudents, ...result });
 };
 
 const update = async (req, res) => {
@@ -216,6 +251,17 @@ const answerRequest = approve => async (req, res) => {
   res.json({ ok: true });
 };
 
+const approveAll = async (req, res) => {
+  const c = await ownClass(req, req.params.id);
+  const ids = (await classes.requests([c.id])).map(r => r[1]);
+
+  for (const id of ids) {
+    await classes.dropRequest(c.id, id);
+    await enrollStudent(id, c.id);
+  }
+  res.json({ added: ids.length });
+};
+
 const roster = async (req, res) => {
   const c = await ownClass(req, req.params.id);
   const result = await addStudents(c, req.body.text);
@@ -223,6 +269,56 @@ const roster = async (req, res) => {
   if (!result.added && !result.already && !result.missing.length) throw invalid('No emails found. Each student needs an email in the list.');
 
   res.json(result);
+};
+
+const addScheduleClass = async (student, { code, name, days, start, end, ...r }) => {
+  const group = String(r.group || '').trim().slice(0, 10);
+  let c = await classes.byCodeGroup(code, group, false);
+
+  if (!c) {
+    c = await classes.create({
+      code, group, name, faculty: String(r.faculty || '').slice(0, 150),
+      days, dayText: String(r.dayText || '').slice(0, 30), start, end, room: String(r.room || '').slice(0, 30)
+    });
+  } else {
+    c = await classes.update(c.id, {
+      ...c, days, dayText: String(r.dayText || '').slice(0, 30), start, end,
+      room: String(r.room || '').slice(0, 30), faculty: String(r.faculty || c.faculty).slice(0, 150)
+    });
+  }
+
+  await enrollStudent(student.id, c.id);
+  await linkToProf(student, c);
+  return c;
+};
+
+const addSelf = async (req, res) => {
+  const { code: raw, group, days: dayInput, start: startInput, end: endInput, room, faculty } = req.body;
+
+  required(raw, group, dayInput, startInput, endInput);
+
+  const parsed = parseDays(dayInput);
+  const start = toMinutes(startInput);
+  const end = toMinutes(endInput);
+
+  if (!parsed) throw invalid('Days must be like M W, T Th, F or Sat.');
+  if (start === null || end === null) throw invalid('Enter a valid start and end time.');
+  if (end <= start) throw invalid('End time must be after start time.');
+
+  const name = String(raw).trim().toUpperCase().slice(0, 30);
+  const c = await addScheduleClass(req.user, {
+    code: name.replace(/\s+/g, ''), name, group, days: parsed.days, dayText: parsed.dayText, start, end,
+    room: String(room || '').trim().toUpperCase(), faculty: String(faculty || '').trim()
+  });
+
+  res.status(201).json({ id: c.id, waiting: !!(await classes.byCodeGroup(c.code, c.group, true)) });
+};
+
+const removeSelf = async (req, res) => {
+  const c = await classes.byId(req.params.id);
+  if (!c || c.teacherId || c.isDemo || !(await classes.isEnrolled(req.user.id, c.id))) throw notFound('Class not found.');
+  await classes.unenroll(req.user.id, c.id);
+  res.json({ ok: true });
 };
 
 const studyLoad = async (req, res) => {
@@ -243,24 +339,7 @@ const studyLoad = async (req, res) => {
 
   await classes.dropSchedule(req.user.id);
 
-  for (const { code, name, days, start, end, ...r } of valid) {
-    const group = String(r.group || '').trim();
-    let c = await classes.byCodeGroup(code, group, false);
-
-    if (!c) {
-      c = await classes.create({
-        code, group, name, faculty: String(r.faculty || '').slice(0, 150),
-        days, dayText: String(r.dayText || '').slice(0, 30), start, end, room: String(r.room || '').slice(0, 30)
-      });
-    } else {
-      c = await classes.update(c.id, {
-        ...c, days, dayText: String(r.dayText || '').slice(0, 30), start, end,
-        room: String(r.room || '').slice(0, 30), faculty: String(r.faculty || c.faculty).slice(0, 150)
-      });
-    }
-
-    await enrollStudent(req.user.id, c.id);
-  }
+  for (const row of valid) await addScheduleClass(req.user, row);
 
   res.json({ ok: true });
 };
@@ -290,4 +369,4 @@ const claimInvites = async user => {
   await classes.clearInvites(user.email);
 };
 
-module.exports = { create, update, remove, setTeacher, archive, approve: answerRequest(true), decline: answerRequest(false), removeStudent, removeInvite, join, roster, claimInvites, studyLoad, demoTimes, enrollStudent, ownClass };
+module.exports = { create, update, remove, setTeacher, archive, approve: answerRequest(true), decline: answerRequest(false), approveAll, addSelf, removeSelf, removeStudent, removeInvite, join, roster, claimInvites, studyLoad, demoTimes, enrollStudent, ownClass };

@@ -123,6 +123,10 @@ const myClasses = () =>
 
 const scheduleClasses = () => db.classes.filter(c => !c.teacherId && enrolled(c));
 
+const sameClass = (a, b) => a.code === b.code && a.group === b.group;
+
+const selfClasses = () => scheduleClasses().filter(c => !c.isDemo && !myClasses().some(p => sameClass(p, c)) && !db.requested.some(p => sameClass(p, c)));
+
 const DAYS = { Su: 0, M: 1, T: 2, W: 3, Th: 4, F: 5, Sat: 6 };
 
 const fmtMin = m => `${(Math.floor(m / 60) + 11) % 12 + 1}:${pad(m % 60)} ${m < 720 ? 'AM' : 'PM'}`;
@@ -687,7 +691,8 @@ const classCard = c => {
           <button class="code-chip" data-action="copyCode" data-id="${esc(c.joinCode)}" aria-label="Copy join code ${esc(c.joinCode)}">${esc(c.joinCode)}${icon('copy', 15)}</button>
           <span title="${studentsOf(c).length} students, ${pendingOf(c).length} pending">${icon('user', 16)}${studentsOf(c).length}${pendingOf(c).length ? ` (+${pendingOf(c).length})` : ''}</span>
           <button class="icon-btn" data-action="openRoster" data-id="${c.id}" aria-label="Upload class list" title="Upload class list">${icon('upload', 18)}</button>`
-        : `<span>${icon('file', 16)}${mats.length} material${mats.length === 1 ? '' : 's'}</span>`}
+        : c.teacherId ? `<span>${icon('file', 16)}${mats.length} material${mats.length === 1 ? '' : 's'}</span>`
+        : `<span>${icon('user', 16)}Added by you</span>`}
       </footer>
     </article>`;
 };
@@ -812,9 +817,34 @@ const viewerModal = () => {
 
 const safeLink = url => (/^https?:\/\//i.test(url) ? url : '');
 
+const selfClassView = c => `
+    <button class="back" data-action="nav" data-id="classes">${icon('back', 18)} Back to classes</button>
+
+    <section class="class-banner ${pattern(c)}" style="${toneStyle(c)}">
+      <span class="subject" aria-hidden="true">${icon(subjectIcon(c), 30)}</span>
+      <span class="tags">${c.group ? `<em>Group ${esc(c.group)}</em>` : ''}<em>Added by you</em></span>
+      <h1>${esc(c.name)}</h1>
+      <small>${esc(c.schedule)}${c.faculty ? ' · ' + esc(c.faculty) : ''}</small>
+    </section>
+
+    <section class="panel self-note">
+      <p>Your professor isn’t on AcadTrack yet. You can still sign attendance and add deadlines for this class. When they create it, you’ll be asked to join and get their materials automatically.</p>
+    </section>
+
+    <div class="group-label">Deadlines</div>
+    <section class="panel">
+      ${deadlineItems().filter(d => d.classId == c.id && !d.done).map(deadlineRow).join('') || '<p class="empty">No deadlines for this class.</p>'}
+    </section>
+
+    <div class="actions">
+      <button class="btn" data-action="openTask">${icon('plus', 18)} Add deadline</button>
+      <button class="btn danger" data-action="removeSelfClass">Remove class</button>
+    </div>`;
+
 const classDetailView = () => {
   const c = klass(state.selectedClass);
   const teacher = state.user.role === 'Teacher';
+  if (!teacher && !c.teacherId) return selfClassView(c);
   const items = db.materials
     .filter(m => m.classId == c.id)
     .sort((x, y) => y.posted.localeCompare(x.posted));
@@ -840,7 +870,7 @@ const classDetailView = () => {
     </header>` : ''}
 
     ${teacher && requestsOf(c).length ? `
-      <div class="group-label">Join requests</div>
+      <div class="group-label">Join requests ${requestsOf(c).length > 1 ? '<button class="link-btn" data-action="approveAll">Approve all</button>' : ''}</div>
       <section class="panel">
         ${requestsOf(c).map(u => `
           <div class="user-row">
@@ -901,14 +931,14 @@ const classesView = () => state.user.role === 'Teacher' ? teacherClassesView() :
   <header class="page-head">
     <div>
       <h1>My classes</h1>
-      <p class="sub">Classes your professors added you to. Got a class code? Use Add class.</p>
+      <p class="sub">Your classes, whether your professor is on AcadTrack yet or not. Add one with a join code or type it in yourself.</p>
     </div>
     <div class="end">
       <button class="btn soft" data-action="openAddClass">${icon('plus', 18)} Add class</button>
     </div>
   </header>
 
-  ${myClasses().length ? `<div class="ccards">${myClasses().map(classCard).join('')}</div>` : db.requested.length ? '' : emptyClasses('Your professor will add you, or enter a class code with Add class to join one.')}
+  ${myClasses().length || selfClasses().length ? `<div class="ccards">${[...myClasses(), ...selfClasses()].map(classCard).join('')}</div>` : db.requested.length ? '' : emptyClasses('Add your classes yourself or upload your study load. When your professor joins AcadTrack, you’re linked to their class automatically.')}
   ${db.requested.length ? `<div class="group-label">Waiting for approval</div><div class="ccards">${db.requested.map(requestCard).join('')}</div>` : ''}`;
 
 const ATT = { Present: 'present', Absent: 'absent', Excused: 'excused', 'No Class': 'noclass' };
@@ -1039,7 +1069,7 @@ const statCard = (tone, ic, n, label, detail, view) => `
   </button>`;
 
 const classChips = () => {
-  const list = myClasses();
+  const list = [...myClasses(), ...selfClasses()];
   return list.length ? list.slice(0, 3).map(c => `<i>${esc(shortCode(c))}</i>`).join('') + (list.length > 3 ? `<i>+${list.length - 3}</i>` : '') : 'No classes yet';
 };
 
@@ -1104,7 +1134,7 @@ const homeView = () => {
         statCard('#2f5f9e', 'file', myMats.length, 'Materials', myMats[0] ? `<span>${esc(myMats[0].title)}</span><small>${formatDate(myMats[0].posted)}</small>` : '<small>Nothing posted yet</small>', 'classes')
       ]
     : [
-        statCard('var(--accent)', 'book', myClasses().length, 'Classes', classChips(), 'classes'),
+        statCard('var(--accent)', 'book', myClasses().length + selfClasses().length, 'Classes', classChips(), 'classes'),
         statCard('#1f7a73', 'clock', today.length, 'Today', today.length ? today.slice(0, 2).map(c => `<span>${esc(shortCode(c))} · ${fmtMin(c.start)}</span>`).join('') : '<small>Free day</small>', 'attendance'),
         statCard('#a33a5a', 'bell', unread.length, 'Unread', unread[0] ? `<span>${esc(unread[0].title)}</span><small>${formatStamp(unread[0].at)}</small>` : '<small>You’re all caught up</small>', 'notifications'),
         statCard('var(--green)', 'check', rate === null ? '—' : rate + '%', 'Attendance', `<span class="stat-bar"><i class="${rateLevel(rate)}" style="width:${rate || 0}%"></i></span><small>${history.filter(a => a.status === 'Present').length} of ${history.length} present</small>`, 'attendance')
@@ -1500,7 +1530,8 @@ const rosterModal = () => {
       'Class list uploaded',
       `<p class="modal-text"><b>${r.added}</b> added · <b>${r.already}</b> already in class · <b>${r.missing.length}</b> pending</p>
        ${r.missing.length ? `<p class="modal-hint">These students don't have accounts yet. They'll be added automatically the first time they sign in. You can also give them the join code <b class="join">${esc(c.joinCode || c.code)}</b>:</p>
-       <div class="missing">${r.missing.map(m => `<div>${esc(m)}</div>`).join('')}</div>` : ''}`,
+       <div class="missing">${r.missing.map(m => `<div>${esc(m)}</div>`).join('')}</div>` : ''}
+       ${r.fromStudents ? `<p class="modal-hint"><b>${r.fromStudents}</b> student${r.fromStudents === 1 ? '' : 's'} already added this class on AcadTrack. Approve them under Join requests.</p>` : ''}`,
       '<button class="btn primary" data-action="close">Done</button>'
     );
   }
@@ -1581,8 +1612,25 @@ const modalHtml = () => {
       return modal(
         'Add class',
         `${field('classCode', 'Join code', { placeholder: 'e.g. K7P2QX', max: 50 })}
-         <p class="modal-hint">Ask your professor for the class join code. They’ll approve your request before you’re added.</p>`,
-        CANCEL + '<button class="btn primary" data-action="saveClass">Add</button>'
+         <p class="modal-hint">Got a join code from your professor? Enter it here. They’ll approve your request before you’re added.</p>
+         <button class="btn primary block" data-action="saveClass">Join with code</button>
+         <div class="auth-or"><span>or</span></div>
+         <p class="modal-hint">Professor not on AcadTrack yet? Add the class yourself. When they create it, you’re linked automatically.</p>`,
+        '<button class="btn block" data-action="openSelfClass">Add it myself</button>'
+      );
+
+    case 'selfClass':
+      return modal(
+        'Add your class',
+        `${field('selfCode', 'Course code', { placeholder: 'e.g. IT 3206N', max: 30 })}
+         ${field('selfGroup', 'Group #', { placeholder: 'e.g. 3', max: 5 })}
+         ${field('selfDays', 'Days', { placeholder: 'e.g. M W or T Th or Sat', max: 30 })}
+         ${field('selfStart', 'Start time', { type: 'time' })}
+         ${field('selfEnd', 'End time', { type: 'time' })}
+         ${field('selfRoom', 'Room (optional)', { placeholder: 'e.g. LB448TC', max: 30 })}
+         ${field('selfFaculty', 'Professor (optional)', { placeholder: 'e.g. Juan Dela Cruz', max: 150 })}
+         <p class="modal-hint">Use the exact course code and group from your study load so you get linked to your professor’s class.</p>`,
+        CANCEL + '<button class="btn primary" data-action="saveSelfClass">Add class</button>'
       );
 
     case 'addUser':
@@ -2017,6 +2065,31 @@ const actions = {
     toast('Reminder settings saved');
   },
 
+  openSelfClass() {
+    state.modal = 'selfClass';
+  },
+
+  async saveSelfClass() {
+    const r = await api('POST', '/classes/self', {
+      code: value('selfCode'), group: value('selfGroup'), days: value('selfDays'),
+      start: value('selfStart'), end: value('selfEnd'), room: value('selfRoom'), faculty: value('selfFaculty')
+    });
+    state.modal = null;
+    toast(r.waiting ? 'Class added. Your professor is on AcadTrack, so we asked them to add you.' : 'Class added');
+  },
+
+  async removeSelfClass() {
+    if (!confirm('Remove this class? Your attendance history is kept.')) return;
+    await api('DELETE', `/classes/${state.selectedClass}/self`, {});
+    state.view = 'classes';
+    toast('Class removed');
+  },
+
+  async approveAll() {
+    const r = await api('POST', `/classes/${state.selectedClass}/requests/approve-all`, {});
+    toast(`${r.added} students added`);
+  },
+
   async approveRequest(id) {
     await api('POST', `/classes/${state.selectedClass}/requests/${id}/approve`, {});
     toast('Student added');
@@ -2357,7 +2430,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 

@@ -2681,3 +2681,8 @@ a.btn {
   height: 20px;
   accent-color: var(--accent);
 }
+
+.self-note p {
+  padding: 24px 28px;
+  color: var(--muted);
+}

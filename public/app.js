@@ -223,7 +223,7 @@ const parseClassList = text => {
   const room = (sched ? t.slice(sched.index + sched[0].length) : t).match(ROOM);
   return {
     code,
-    group: (t.match(/group\s*#?\s*(\d+)/i) || [])[1] || '',
+    group: (t.match(/group\s*#?\s*(\d+)/i) || (code && t.match(new RegExp(`${code.replace(/\s+/g, '\\s*')}\\s*[,;\\t]\\s*(\\d{1,3})\\b`, 'i'))) || [])[1] || '',
     title: (COURSES[code] || '').toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase()),
     days: sched ? sched[1].match(/Sat|Su|Th|M|T|W|F/g).join(' ') : '',
     start: range ? toHHMM(range.start) : '',
@@ -722,12 +722,12 @@ const teacherClassesView = () => `
   <header class="page-head">
     <div>
       <h1>My classes</h1>
-      <p class="sub">Create a class, upload your class list, and share the join code.</p>
+      <p class="sub">Create a class, paste your class list, and share the join code.</p>
     </div>
     <button class="btn primary end" data-action="openNewClass">${icon('plus', 18)} New class</button>
   </header>
 
-  ${myClasses().length ? `<div class="ccards">${myClasses().map(classCard).join('')}</div>` : emptyClasses('Click New class and upload your class list to get started.')}`;
+  ${myClasses().length ? `<div class="ccards">${myClasses().map(classCard).join('')}</div>` : emptyClasses('Click New class and paste your class list to get started. It takes under a minute.')}`;
 
 const ext = name => (name || '').split('.').pop().toLowerCase();
 const fileKind = m => {
@@ -1519,23 +1519,32 @@ const newClassModal = () => {
   if (!d) return modal(
     'New class',
     `<label class="field">
-       <span>Class list (.md)</span>
-       <input id="classFile" type="file" accept=".md,.txt">
+       <span>Paste your class list</span>
+       <textarea id="classPaste" placeholder="IT 3206N · Group 3&#10;M W 12:30 PM - 3:00 PM · LB448TC&#10;22100001@usc.edu.ph&#10;22100002@usc.edu.ph"></textarea>
      </label>
-     <p class="modal-hint">One file per class. Put the course code, group, schedule and room at the top, then your students' emails. The class is created with the students already in it.</p>
-     <div class="missing">IT 3206N · Group 3<br>M W 12:30 PM - 3:00 PM · LB448TC<br>22100001@usc.edu.ph<br>22100002@usc.edu.ph</div>`,
-    CANCEL
+     <p class="modal-hint">Copy it straight from Excel, Google Sheets or the school portal. Any format works as long as each student has an email. If the course code and schedule are in it, we fill them in for you.</p>
+     <label class="field">
+       <span>Or upload a file (.csv, .md or .txt)</span>
+       <input id="classFile" type="file" accept=".csv,.md,.txt">
+     </label>
+     <a class="link-btn" href="${CSV_TEMPLATE}" download="acadtrack-class-list.csv">Download a CSV template</a>`,
+    '<button class="btn" data-action="blankClass">Skip, I’ll add students later</button><button class="btn primary" data-action="pasteClass">Next</button>'
   );
 
   return modal(
     'New class',
-    `<p class="modal-note">Check the details from your file before creating the class.</p>
+    `<p class="modal-note">Check the details before creating the class. Anything we couldn’t read is blank.</p>
      ${classFields(d)}
-     <p class="modal-text"><b>${d.emails.length}</b> students found</p>
-     ${d.emails.length ? `<div class="missing">${d.emails.map(e => `<div>${esc(e)}</div>`).join('')}</div>` : ''}`,
+     <label class="field">
+       <span>Students · ${d.emails.length} found</span>
+       <textarea id="draftEmails" placeholder="One email per line">${esc(d.emails.join('\n'))}</textarea>
+     </label>
+     <p class="modal-hint">Add or remove emails here. Students with accounts are added right away; the rest join the first time they sign in.</p>`,
     CANCEL + '<button class="btn primary" data-action="saveNewClass">Create class</button>'
   );
 };
+
+const CSV_TEMPLATE = 'data:text/csv;charset=utf-8,' + encodeURIComponent('Course,Group,Days,Time,Room\nIT 3206N,3,M W,12:30 PM - 3:00 PM,LB448TC\n\nName,Email\nJuan Dela Cruz,22100001@usc.edu.ph\nMaria Santos,22100002@usc.edu.ph\n');
 
 const editClassModal = () => {
   const c = klass(state.selectedClass);
@@ -2259,13 +2268,24 @@ const actions = {
 
   async saveNewClass() {
     const d = state.classDraft;
-    const r = await api('POST', '/classes', { ...classForm(), text: d ? d.text : '' });
+    const box = document.getElementById('draftEmails');
+    const r = await api('POST', '/classes', { ...classForm(), text: box ? box.value : d ? d.text : '' });
 
     state.classDraft = null;
     state.selectedClass = r.id;
     state.rosterResult = r;
     state.modal = 'roster';
     toast(`Class created. Join code: ${r.joinCode}`);
+  },
+
+  pasteClass() {
+    const text = value('classPaste');
+    if (!text.trim()) throw new Invalid('Paste your class list, upload a file, or skip to add students later.');
+    state.classDraft = parseClassList(text);
+  },
+
+  blankClass() {
+    state.classDraft = parseClassList('');
   },
 
   openEditClass() {
@@ -2456,7 +2476,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['pasteClass', 'blankClass', 'openSelfClass', 'openTask', 'pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
 
 let running = false;
 

@@ -73,6 +73,9 @@ const googleLogin = async (req, res) => {
 
   if (!user.active) throw forbidden('Your account has been deactivated. Please contact the admin.');
 
+  const picture = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(payload.picture || '') ? payload.picture.slice(0, 1000) : null;
+  await users.setGooglePicture(user.id, picture);
+
   await startSession(req, user, true);
   res.json({ ok: true });
 };

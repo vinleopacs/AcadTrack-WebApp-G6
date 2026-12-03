@@ -203,7 +203,7 @@ const value = id => document.getElementById(id).value;
 
 const displayName = u => (u.role === 'Teacher' ? 'Prof. ' + u.name : u.name);
 const initials = name => name.split(' ').map(w => w[0]).slice(0, 2).join('');
-const avatar = (u, text, cls = '') => `<span class="avatar ${cls}">${u?.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc(initials(text ?? u.name))}</span>`;
+const avatar = (u, text, cls = '') => `<span class="avatar ${cls}">${u?.avatar ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(initials(text ?? u.name))}</span>`;
 const shortCode = c => c.code.replace(/^([A-Z]+)(?=\d)/, '$1 ');
 const unreadCount = () => db.notifications.filter(n => n.userId == state.user.id && !n.read).length;
 const signedToday = c => db.attendance.find(x => x.studentId == state.user.id && x.classId == c.id && x.date == day(0));
@@ -1333,10 +1333,10 @@ const profileView = () => `
   <section class="card profile-photo">
     ${avatar(state.user, displayName(state.user), 'big')}
     <div>
-      <div class="label">Profile photo</div>
+      <div class="label">Profile photo${!state.user.ownPhoto && state.user.avatar ? ' <small>· from your Google account</small>' : ''}</div>
       <div class="photo-actions">
-        <label class="btn">${icon('upload', 18)} ${state.user.avatar ? 'Change photo' : 'Upload photo'}<input id="avatarFile" type="file" accept="image/*" hidden></label>
-        ${state.user.avatar ? '<button class="btn" data-action="removePhoto">Remove</button>' : ''}
+        <label class="btn">${icon('upload', 18)} ${state.user.ownPhoto ? 'Change photo' : 'Upload photo'}<input id="avatarFile" type="file" accept="image/*" hidden></label>
+        ${state.user.ownPhoto ? '<button class="btn" data-action="removePhoto">Remove</button>' : ''}
       </div>
     </div>
   </section>

@@ -81,8 +81,8 @@ The tables are created automatically on the first start.
 
 | Role | Team Member |
 |---|---|
-| Project Leader | Nicezel Jamero |
-| Assistant Project Leader | Joseff Paclibar |
+| Project Leader | Joseff Paclibar|
+| Assistant Project Leader | Nicezel Jamero |
 | Recorder | Jeil Ian Ouano |
 | Librarian | Jeric Tan |
 | Configuration Manager | Jeric Tan |

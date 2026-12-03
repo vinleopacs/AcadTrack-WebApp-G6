@@ -749,6 +749,17 @@ const classDetailView = () => {
   const news = (db.announcements || [])
     .filter(a => a.classId == c.id)
     .sort((x, y) => y.at.localeCompare(x.at));
+  const older = news.slice(1);
+  const announcementRow = a => `
+    <div class="material">
+      <span class="tile">${icon('flag')}</span>
+      <span class="info">
+        <b>${esc(a.title)}</b>
+        ${a.message ? `<span class="pre">${esc(a.message)}</span>` : ''}
+        <small>${formatStamp(a.at)}</small>
+      </span>
+      ${teacher ? `<button class="btn danger" data-action="deleteClassAnnouncement" data-id="${a.id}">Delete</button>` : ''}
+    </div>`;
 
   return `
     <button class="back" data-action="nav" data-id="classes">${icon('back', 18)} Back to classes</button>
@@ -770,6 +781,12 @@ const classDetailView = () => {
         <button class="btn primary" data-action="openMaterial">${icon('plus', 18)} Add material</button>
       </div>
     </header>` : ''}
+
+    ${news.length ? `
+      <section class="panel pinned">
+        <div class="pinned-label">Latest announcement</div>
+        ${announcementRow(news[0])}
+      </section>` : ''}
 
     ${teacher && requestsOf(c).length ? `
       <div class="group-label">Join requests</div>
@@ -811,19 +828,11 @@ const classDetailView = () => {
         ${studentsOf(c).length || pendingOf(c).length ? '' : '<p class="empty">No students yet. Upload a class list to add them.</p>'}
       </section>` : ''}
 
-    <div class="group-label">Announcements</div>
-    <section class="panel">
-      ${news.length ? news.map(a => `
-        <div class="material">
-          <span class="tile">${icon('flag')}</span>
-          <span class="info">
-            <b>${esc(a.title)}</b>
-            ${a.message ? `<span class="pre">${esc(a.message)}</span>` : ''}
-            <small>${formatStamp(a.at)}</small>
-          </span>
-          ${teacher ? `<button class="btn danger" data-action="deleteClassAnnouncement" data-id="${a.id}">Delete</button>` : ''}
-        </div>`).join('') : `<p class="empty">${teacher ? 'No announcements yet. Click Post announcement to tell your students something.' : 'No announcements from your professor yet.'}</p>`}
-    </section>
+    ${older.length ? `
+      <div class="group-label">Older announcements</div>
+      <section class="panel">
+        ${older.map(announcementRow).join('')}
+      </section>` : ''}
 
     <div class="group-label">Study materials</div>
     <section class="panel">
@@ -1642,6 +1651,9 @@ const render = () => {
   applyLook();
   saveSpot();
   document.getElementById('app').innerHTML = state.user ? shell(PAGES[state.view]()) + modalHtml() : loginView();
+
+  const pill = document.querySelector('.side-nav .nav.active');
+  if (pill) pill.parentNode.scrollLeft = pill.offsetLeft - (pill.parentNode.clientWidth - pill.offsetWidth) / 2;
 
   if (!state.user) {
     showGoogleButton();

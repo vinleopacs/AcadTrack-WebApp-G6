@@ -54,7 +54,7 @@ const getState = async (req, res) => {
 
   db.notifications = await notifications.forUser(me.id);
 
-  res.json({ user: { ...users.publicUser(me), theme: me.theme, accent: me.accent }, db });
+  res.json({ user: { ...users.publicUser(me), theme: me.theme, accent: me.accent, termsAt: me.termsAt }, db });
 };
 
 module.exports = { getState };

@@ -9,6 +9,7 @@ const attendance = require('../controllers/attendanceController');
 const assignments = require('../controllers/assignmentController');
 const materials = require('../controllers/materialController');
 const announcements = require('../controllers/announcementController');
+const push = require('../controllers/pushController');
 const users = require('../controllers/userController');
 
 const router = express.Router();
@@ -53,6 +54,11 @@ router.post('/materials', requireRole('Teacher'), wrap(materials.create));
 router.put('/materials/:id', requireRole('Teacher'), wrap(materials.update));
 router.delete('/materials/:id', requireRole('Teacher'), wrap(materials.remove));
 router.get('/materials/:id/file', requireLogin, wrap(materials.download));
+
+router.get('/push/key', requireLogin, push.key);
+router.post('/push/subscribe', requireLogin, wrap(push.subscribe));
+router.post('/push/unsubscribe', requireLogin, wrap(push.unsubscribe));
+router.post('/terms/accept', requireLogin, wrap(push.acceptTerms));
 
 router.post('/classes/:id/announcements', requireRole('Teacher'), wrap(announcements.create));
 router.delete('/class-announcements/:id', requireRole('Teacher'), wrap(announcements.remove));

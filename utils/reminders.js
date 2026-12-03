@@ -51,4 +51,8 @@ const deadlineReminders = async (studentId = null) => {
   return sent;
 };
 
-module.exports = { classReminders, deadlineReminders };
+const allClassReminders = async () => {
+  for (const id of await classes.studentsStartingSoon(weekday(), nowMin())) await classReminders(id);
+};
+
+module.exports = { classReminders, deadlineReminders, allClassReminders };

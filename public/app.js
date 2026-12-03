@@ -76,8 +76,103 @@ const state = {
   userRole: '',
   userStatus: '',
   order: 'soon',
-  seen: null
+  seen: null,
+  pushOn: false
 };
+
+let installPrompt = null;
+
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const iOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+const urlKey = key => {
+  const raw = atob((key + '='.repeat((4 - key.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+};
+
+const checkPush = async () => {
+  if (!pushSupported()) return;
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  const on = !!sub && Notification.permission === 'granted';
+  if (on && state.user) await api('POST', '/push/subscribe', { subscription: sub.toJSON() }).catch(() => {});
+  if (on !== state.pushOn) {
+    state.pushOn = on;
+    render();
+  }
+};
+
+const turnOnPush = async () => {
+  if (!pushSupported()) throw new Invalid(iOS() ? 'Add AcadTrack to your Home Screen first, then turn on notifications from there.' : 'This browser does not support notifications.');
+  if (await Notification.requestPermission() !== 'granted') throw new Invalid('Notifications are blocked. Allow them for this site in your browser settings.');
+
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) throw new Invalid('Could not turn on notifications. Reload the page and try again.');
+  const { key } = await api('GET', '/push/key');
+  let sub;
+  try {
+    sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKey(key) });
+  } catch {
+    throw new Invalid('Could not turn on notifications on this device. Check your connection and try again.');
+  }
+
+  await api('POST', '/push/subscribe', { subscription: sub.toJSON() });
+  state.pushOn = true;
+};
+
+const pushBanner = () => state.user.role === 'Admin' || state.pushOn || !pushSupported() || Notification.permission === 'denied' || localStorage.getItem('pushHidden') ? '' : `
+  <section class="push-banner">
+    <span class="tile">${icon('bell')}</span>
+    <span class="info"><b>Get notified on this device</b><small>Class reminders and announcements, even when AcadTrack is closed.</small></span>
+    <button class="btn primary" data-action="enablePush">Turn on</button>
+    <button class="icon-btn" data-action="hidePushBanner" title="Not now">${icon('close', 18)}</button>
+  </section>`;
+
+const appCard = () => {
+  const install = standalone()
+    ? '<p class="modal-text">AcadTrack is installed on this device.</p>'
+    : installPrompt
+      ? `<button class="btn" data-action="installApp">${icon('download', 18)} Install AcadTrack</button>`
+      : `<p class="modal-text">${iOS() ? 'On iPhone: tap Share, then <b>Add to Home Screen</b>.' : 'Use your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.'}</p>`;
+
+  const notify = !pushSupported()
+    ? `<p class="modal-text">${iOS() && !standalone() ? 'Add AcadTrack to your Home Screen first, then turn this on from there.' : 'This browser does not support notifications.'}</p>`
+    : Notification.permission === 'denied'
+      ? '<p class="modal-text">Notifications are blocked. Allow them for this site in your browser settings.</p>'
+      : state.pushOn
+        ? '<div class="push-row"><span class="badge Completed">On</span><button class="btn" data-action="disablePush">Turn off</button></div>'
+        : '<button class="btn primary" data-action="enablePush">Turn on notifications</button>';
+
+  return `
+  <section class="card">
+    <div class="label">App</div>
+    ${install}
+    <hr class="divider">
+    <div class="label">Notifications on this device</div>
+    <p class="modal-text">${state.user.role === 'Student' ? 'Class reminders 15 minutes before class, plus announcements and new materials.' : 'Join requests, announcements and other updates.'}</p>
+    ${notify}
+  </section>`;
+};
+
+const legalLinks = () => '<a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Notice</a>';
+
+const termsView = () => `
+  <div class="login">
+    <div class="login-card terms-card">
+      <div class="login-brand">${logo()}</div>
+      <h1 class="auth-title">Before you continue</h1>
+      <p class="auth-sub">AcadTrack keeps your name, school email, class schedule and attendance so it can remind you about classes and share materials from your professors.</p>
+      <ul class="terms-list">
+        <li>Only you, your professors and the admin can see your data.</li>
+        <li>Attendance here is a personal tracker, not your official school record.</li>
+        <li>You can ask us to delete your account at any time.</li>
+      </ul>
+      <label class="remember"><input id="agree" type="checkbox"><span>I have read and agree to the ${legalLinks()}.</span></label>
+      <button class="btn primary block" data-action="acceptTerms">Continue</button>
+      <button class="link-btn" data-action="logout">Log out</button>
+    </div>
+  </div>`;
 
 class Invalid extends Error {}
 
@@ -352,7 +447,7 @@ const loginView = () => `
         <h2>Every deadline, class and material in one place.</h2>
         <p>For USC students and professors.</p>
         <ul>
-          <li>Track assignments and due dates</li>
+          <li>Get reminded before every class</li>
           <li>Sign attendance from your phone</li>
           <li>Get class materials the moment they're posted</li>
         </ul>
@@ -363,6 +458,7 @@ const loginView = () => `
       <div class="login-brand">${logo()}</div>
       <span class="login-pill">University of San Carlos</span>
       ${authBody()}
+      <p class="legal">By signing in, you agree to the ${legalLinks()}.</p>
     </div>
   </div>`;
 
@@ -1078,6 +1174,8 @@ const homeView = () => {
 
     <section class="stats">${stats.join('')}</section>
 
+    ${pushBanner()}
+
     <div class="home-grid">
       <div>
         <div class="group-label">${sel === 0 ? "Today's schedule" : shown.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${sel === 0 ? '' : '<button class="link-btn" data-action="pickDay" data-id="0">Back to today</button>'}</div>
@@ -1268,6 +1366,13 @@ const profileView = () => `
     <hr class="divider">
     <div class="label">Role</div>
     <div class="value">${state.user.role}</div>
+  </section>
+
+  ${appCard()}
+
+  <section class="card">
+    <div class="label">Your data</div>
+    <p class="modal-text">Read the ${legalLinks()}. To delete your account and data, email <a href="mailto:acadtrack.app@gmail.com?subject=Delete%20my%20AcadTrack%20account">acadtrack.app@gmail.com</a> from your school email.</p>
   </section>`;
 
 const PAGES = {
@@ -1650,7 +1755,7 @@ const saveSpot = () => {
 const render = () => {
   applyLook();
   saveSpot();
-  document.getElementById('app').innerHTML = state.user ? shell(PAGES[state.view]()) + modalHtml() : loginView();
+  document.getElementById('app').innerHTML = !state.user ? loginView() : !state.user.termsAt ? termsView() : shell(PAGES[state.view]()) + modalHtml();
 
   const pill = document.querySelector('.side-nav .nav.active');
   if (pill) pill.parentNode.scrollLeft = pill.offsetLeft - (pill.parentNode.clientWidth - pill.offsetWidth) / 2;
@@ -1761,6 +1866,8 @@ const refresh = async () => {
     db = data.db;
     state.user = data.user;
 
+    if (first) checkPush().catch(() => {});
+
     if (first) {
       const [view, id] = location.hash.slice(1).split('/');
       const admin = data.user.role === 'Admin';
@@ -1788,7 +1895,7 @@ const announce = () => {
   toast(cls.title);
 
   try {
-    if (window.Notification && Notification.permission === 'granted') new Notification(cls.title, { body: cls.message });
+    if (!state.pushOn && window.Notification && Notification.permission === 'granted') new Notification(cls.title, { body: cls.message });
   } catch {}
 };
 
@@ -1859,6 +1966,12 @@ const actions = {
   },
 
   async logout() {
+    try {
+      const reg = pushSupported() && await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) await api('POST', '/push/unsubscribe', { endpoint: sub.endpoint });
+    } catch {}
+    state.pushOn = false;
     await api('POST', '/logout', {});
     state.user = null;
     state.modal = null;
@@ -2019,9 +2132,7 @@ const actions = {
 
     await api('POST', '/study-load', { rows });
 
-    try {
-      if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
-    } catch {}
+    if (pushSupported() && Notification.permission === 'default') turnOnPush().catch(() => {});
 
     toast(`${rows.length} subjects added to your attendance schedule`);
     state.modal = null;
@@ -2225,6 +2336,40 @@ const actions = {
     state.modal = 'classAnnouncement';
   },
 
+  async enablePush() {
+    await turnOnPush();
+    toast('Notifications are on for this device');
+  },
+
+  async disablePush() {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    if (sub) {
+      await api('POST', '/push/unsubscribe', { endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+    state.pushOn = false;
+    toast('Notifications are off for this device');
+  },
+
+  hidePushBanner() {
+    try {
+      localStorage.setItem('pushHidden', '1');
+    } catch {}
+  },
+
+  async installApp() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+  },
+
+  async acceptTerms() {
+    if (!document.getElementById('agree').checked) throw new Invalid('Tick the box to agree first.');
+    await api('POST', '/terms/accept', {});
+  },
+
   async postClassAnnouncement() {
     const title = value('classAnnounceTitle').trim();
     required(title);
@@ -2282,7 +2427,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement', 'openClassAnnouncement'];
+const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement', 'openClassAnnouncement', 'hidePushBanner', 'installApp'];
 
 let running = false;
 
@@ -2425,6 +2570,21 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !state.user && e.target.closest('.login-card input')) {
     run(state.resetToken ? 'resetPassword' : state.forgot ? 'sendReset' : 'login');
   }
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(() => state.user && checkPush()).catch(() => {});
+}
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  if (state.user && state.view === 'profile') render();
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  if (state.user) render();
 });
 
 (async () => {

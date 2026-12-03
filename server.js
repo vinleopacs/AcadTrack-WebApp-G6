@@ -9,6 +9,7 @@ const { pool } = require('./models/db');
 const { loadUser } = require('./middleware/auth');
 const setup = require('./config/setup');
 const api = require('./routes/api');
+const { allClassReminders } = require('./utils/reminders');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -53,7 +54,10 @@ app.use((err, req, res, next) => {
 });
 
 setup()
-  .then(() => app.listen(PORT, HOST, () => console.log(`AcadTrack is running at http://localhost:${PORT}`)))
+  .then(() => {
+    app.listen(PORT, HOST, () => console.log(`AcadTrack is running at http://localhost:${PORT}`));
+    setInterval(() => allClassReminders().catch(err => console.error('Reminders failed:', err.message)), 60000);
+  })
   .catch(err => {
     console.error('Could not start AcadTrack:', err.message);
     process.exit(1);

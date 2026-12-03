@@ -10,7 +10,9 @@ AcadTrack is a web app-based system for students, professors and administrators 
 - **Attendance**: students upload their study load (text or screenshot) to set their class schedule, then sign Present, Absent, Excused or No Class from the start of class until 11:59 PM that day, with a 15-minute reminder before class and an attendance tracker
 - **Study materials**: professors add, edit and delete files or links per class
 - **Announcements**: professors post announcements to a class; every student in it gets a notification and sees it on the class page
-- **Notifications** for new assignments, updates, deadlines, materials and upcoming classes
+- **Notifications** for announcements, materials, class updates and upcoming classes, shown in the app and as push notifications on phones and computers, even when AcadTrack is closed
+- **Installable app**: add AcadTrack to the home screen (Android, iPhone, desktop); it opens full screen like a normal app
+- **Terms of Use and Privacy Notice** (`/terms`, `/privacy`), agreed to on first sign-in
 
 ## Planned
 
@@ -25,6 +27,7 @@ AcadTrack is a web app-based system for students, professors and administrators 
 | Login | Google Identity Services, `google-auth-library`, `express-session` + `connect-pg-simple`, `bcryptjs` |
 | Frontend | HTML, CSS, JavaScript (`public/`) |
 | Screenshot reading | Tesseract.js (in the browser) |
+| Push notifications | Web Push (`web-push`), service worker, web app manifest |
 
 ## Project Structure
 
@@ -63,6 +66,7 @@ The tables are created automatically on the first start.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin account, created on first start; use **Forgot password?** to change it later |
 | `BREVO_API_KEY`, `MAIL_FROM` | [Brevo](https://www.brevo.com/) API key and a verified sender email, used to send password reset links. If not set, the link is printed in the server log |
 | `APP_URL` | Public site address used in reset links (e.g. `https://acadtrack-db30.onrender.com`) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional keys for push notifications. If not set, AcadTrack creates a pair on first start and saves it in the database |
 | `DEMO_MODE` | `true` adds DEMO 101 for testing attendance |
 | `NODE_ENV` | `production` on the live server |
 

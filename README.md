@@ -9,11 +9,11 @@ AcadTrack is a web app-based system for students, professors and administrators 
 - **Classes**: professors create a class by uploading a Markdown class list (course code, group, schedule, room and student emails), then edit or delete it, and add or remove students; students without an account yet stay pending and are added on their first sign-in. Students can also enter the join code; the professor approves or declines each request
 - **Attendance**: students upload their study load (text or screenshot) to set their class schedule, then sign Present, Absent, Excused or No Class from the start of class until 11:59 PM that day, with a 15-minute reminder before class and an attendance tracker
 - **Study materials**: professors add, edit and delete files or links per class
+- **Announcements**: professors post announcements to a class; every student in it gets a notification and sees it on the class page
 - **Notifications** for new assignments, updates, deadlines, materials and upcoming classes
 
 ## Planned
 
-- **Announcements**: professors post announcements to their classes
 - **Email invites**: students on a professor's class list who don't have an AcadTrack account yet get an email with the class and join code; after signing in with Google they accept the class without typing the code
 
 ## Technology Stack

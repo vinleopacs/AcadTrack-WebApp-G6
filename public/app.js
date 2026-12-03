@@ -60,7 +60,7 @@ const ICONS = {
 const icon = (name, size = 22) =>
   `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
 
-let db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [] };
+let db = { users: [], classes: [], enrollments: [], invites: [], requests: [], requested: [], assignments: [], submissions: [], notifications: [], attendance: [], materials: [], announcements: [] };
 
 let config = { googleClientId: '', domain: 'usc.edu.ph', demo: false };
 
@@ -746,6 +746,20 @@ const classDetailView = () => {
   const items = db.materials
     .filter(m => m.classId == c.id)
     .sort((x, y) => y.posted.localeCompare(x.posted));
+  const news = (db.announcements || [])
+    .filter(a => a.classId == c.id)
+    .sort((x, y) => y.at.localeCompare(x.at));
+  const older = news.slice(1);
+  const announcementRow = a => `
+    <div class="material">
+      <span class="tile">${icon('flag')}</span>
+      <span class="info">
+        <b>${esc(a.title)}</b>
+        ${a.message ? `<span class="pre">${esc(a.message)}</span>` : ''}
+        <small>${formatStamp(a.at)}</small>
+      </span>
+      ${teacher ? `<button class="btn danger" data-action="deleteClassAnnouncement" data-id="${a.id}">Delete</button>` : ''}
+    </div>`;
 
   return `
     <button class="back" data-action="nav" data-id="classes">${icon('back', 18)} Back to classes</button>
@@ -763,9 +777,16 @@ const classDetailView = () => {
         <button class="btn" data-action="openEditClass">Edit class</button>
         <button class="btn danger" data-action="deleteClass">Delete class</button>
         <button class="btn" data-action="openRoster" data-id="${c.id}">Upload class list</button>
+        <button class="btn" data-action="openClassAnnouncement">${icon('flag', 18)} Post announcement</button>
         <button class="btn primary" data-action="openMaterial">${icon('plus', 18)} Add material</button>
       </div>
     </header>` : ''}
+
+    ${news.length ? `
+      <section class="panel pinned">
+        <div class="pinned-label">Latest announcement</div>
+        ${announcementRow(news[0])}
+      </section>` : ''}
 
     ${teacher && requestsOf(c).length ? `
       <div class="group-label">Join requests</div>
@@ -805,6 +826,12 @@ const classDetailView = () => {
             <button class="btn" data-action="removeInvite" data-id="${esc(e)}">Remove</button>
           </div>`).join('')}
         ${studentsOf(c).length || pendingOf(c).length ? '' : '<p class="empty">No students yet. Upload a class list to add them.</p>'}
+      </section>` : ''}
+
+    ${older.length ? `
+      <div class="group-label">Older announcements</div>
+      <section class="panel">
+        ${older.map(announcementRow).join('')}
       </section>` : ''}
 
     <div class="group-label">Study materials</div>
@@ -1503,6 +1530,19 @@ const modalHtml = () => {
         CANCEL + '<button class="btn primary" data-action="savePassword">Save</button>'
       );
 
+    case 'classAnnouncement':
+      return modal(
+        'Post announcement',
+        `<p class="modal-text">${esc(klass(state.selectedClass).name)}</p>
+         ${field('classAnnounceTitle', 'Title', { placeholder: 'e.g. Quiz moved to Wednesday', max: 150 })}
+         <label class="field">
+           <span>Message (optional)</span>
+           <textarea id="classAnnounceMessage" maxlength="1000" placeholder="Add details"></textarea>
+         </label>
+         <p class="modal-hint">Every student in this class gets a notification.</p>`,
+        CANCEL + '<button class="btn primary" data-action="postClassAnnouncement">Post</button>'
+      );
+
     case 'announcement':
       return modal(
         'Send announcement',
@@ -1611,6 +1651,9 @@ const render = () => {
   applyLook();
   saveSpot();
   document.getElementById('app').innerHTML = state.user ? shell(PAGES[state.view]()) + modalHtml() : loginView();
+
+  const pill = document.querySelector('.side-nav .nav.active');
+  if (pill) pill.parentNode.scrollLeft = pill.offsetLeft - (pill.parentNode.clientWidth - pill.offsetWidth) / 2;
 
   if (!state.user) {
     showGoogleButton();
@@ -2178,6 +2221,29 @@ const actions = {
     state.modal = 'announcement';
   },
 
+  openClassAnnouncement() {
+    state.modal = 'classAnnouncement';
+  },
+
+  async postClassAnnouncement() {
+    const title = value('classAnnounceTitle').trim();
+    required(title);
+
+    const r = await api('POST', `/classes/${state.selectedClass}/announcements`, {
+      title,
+      message: value('classAnnounceMessage').trim()
+    });
+
+    state.modal = null;
+    toast(`Posted to ${r.sent} student${r.sent === 1 ? '' : 's'}`);
+  },
+
+  async deleteClassAnnouncement(id) {
+    if (!confirm('Delete this announcement?')) return;
+    await api('DELETE', `/class-announcements/${id}`, {});
+    toast('Announcement deleted');
+  },
+
   async sendAnnouncement() {
     const r = await api('POST', '/announcements', {
       title: value('announceTitle').trim(),
@@ -2216,7 +2282,7 @@ const actions = {
   }
 };
 
-const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement'];
+const LOCAL = ['pickDay', 'openViewer', 'copyCode', 'openEditClass', 'openEditMaterial', 'showForgot', 'hideForgot', 'nav', 'open', 'close', 'openPost', 'openEdit', 'openDelete', 'openAddClass', 'openLoad', 'previewLoad', 'addLoadRow', 'removeLoadRow', 'calMonth', 'openAttendance', 'openNewClass', 'openRoster', 'openClassDetail', 'openMaterial', 'openAddUser', 'openSetPassword', 'openSetRole', 'openSetTeacher', 'openAnnouncement', 'openClassAnnouncement'];
 
 let running = false;
 

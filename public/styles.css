@@ -1288,7 +1288,12 @@ main {
 }
 
 .material .info small {
+  display: block;
   color: var(--faint);
+}
+
+.material .info .pre {
+  white-space: pre-line;
 }
 
 .material .links {

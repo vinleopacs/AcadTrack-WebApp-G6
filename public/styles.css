@@ -864,7 +864,7 @@ main {
   padding: 12px 22px;
   border-radius: 12px;
   background: var(--text);
-  color: #fff;
+  color: var(--bg);
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 20px);
@@ -1312,6 +1312,10 @@ main {
 .pinned .material {
   padding-top: 10px;
   border-bottom: 0;
+}
+
+.pinned .material .info small {
+  color: var(--muted);
 }
 
 .material .links {
@@ -2049,8 +2053,8 @@ main {
 
 .class-banner small {
   margin-top: 6px;
-  color: var(--text);
-  opacity: 0.65;
+  color: var(--tone);
+  opacity: 0.85;
   font-size: 14px;
 }
 
@@ -2387,6 +2391,7 @@ a.btn {
 [data-theme="light"]:not([data-accent="0"]) { --accent-soft: color-mix(in srgb, var(--accent) 14%, #fff); }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0c0c10;
   --panel: rgba(33, 33, 42, 0.94);
   --field: #2b2b35;
@@ -2468,6 +2473,11 @@ a.btn {
 [data-theme="dark"] .viewer-doc code,
 [data-theme="dark"] .viewer-doc pre {
   background: var(--field);
+}
+
+[data-theme="dark"] .modal .field input,
+[data-theme="dark"] .modal .field select {
+  background-color: var(--field);
 }
 
 [data-theme="dark"] .viewer-doc,

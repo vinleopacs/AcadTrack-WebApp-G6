@@ -1,4 +1,4 @@
-const CACHE = 'acadtrack-v1';
+const CACHE = 'acadtrack-v2';
 const SHELL = ['/', '/styles.css', '/app.js', '/courses.js', '/logo.png', '/icon-192.png'];
 
 self.addEventListener('install', e => {

@@ -2,7 +2,7 @@ const { one, many, query } = require('./db');
 
 const SELECT = `
   SELECT u.USER_ID, u.NAME, u.EMAIL, u.PASSWORD_HASH, u.GOOGLE_ID, u.IS_ACTIVE, r.ROLE_NAME,
-    u.AVATAR IS NOT NULL AS HAS_AVATAR, u.AVATAR_DATE, u.THEME, u.ACCENT, u.TERMS_DATE
+    u.AVATAR IS NOT NULL AS HAS_AVATAR, u.AVATAR_DATE, u.THEME, u.ACCENT, u.TERMS_DATE, u.GOOGLE_PICTURE
   FROM MST_USERS u JOIN MST_ROLES r ON r.ROLE_ID = u.ROLE_ID
   WHERE u.DEL_FLG = 0`;
 
@@ -14,7 +14,8 @@ const map = r => r && {
   active: r.is_active,
   passwordHash: r.password_hash,
   googleId: r.google_id,
-  avatar: r.has_avatar ? `/api/users/${r.user_id}/avatar?v=${new Date(r.avatar_date).getTime()}` : null,
+  avatar: r.has_avatar ? `/api/users/${r.user_id}/avatar?v=${new Date(r.avatar_date).getTime()}` : r.google_picture || null,
+  ownPhoto: !!r.has_avatar,
   theme: r.theme,
   accent: r.accent,
   termsAt: r.terms_date ? new Date(r.terms_date).toISOString() : null
@@ -60,6 +61,8 @@ const avatar = async id => (await one('SELECT AVATAR FROM MST_USERS WHERE USER_I
 const setAvatar = (id, photo) =>
   query('UPDATE MST_USERS SET AVATAR = $2, AVATAR_DATE = now(), UPDATE_DATE = now() WHERE USER_ID = $1', [id, photo]);
 
+const setGooglePicture = (id, url) => query('UPDATE MST_USERS SET GOOGLE_PICTURE = $2 WHERE USER_ID = $1', [id, url]);
+
 const acceptTerms = id => query('UPDATE MST_USERS SET TERMS_DATE = now() WHERE USER_ID = $1', [id]);
 
 const setLook = (id, theme, accent) =>
@@ -69,4 +72,4 @@ const countAdmins = async () => +(await one(`
   SELECT COUNT(*) AS n FROM MST_USERS u JOIN MST_ROLES r ON r.ROLE_ID = u.ROLE_ID
   WHERE u.DEL_FLG = 0 AND r.ROLE_NAME = 'Admin'`)).n;
 
-module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, setRole, toggle, avatar, setAvatar, setLook, acceptTerms, countAdmins, publicUser };
+module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, setRole, toggle, avatar, setAvatar, setGooglePicture, setLook, acceptTerms, countAdmins, publicUser };

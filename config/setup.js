@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const { query } = require('../models/db');
 const users = require('../models/users');
 const classes = require('../models/classes');
+const push = require('../utils/push');
 
 const setup = async () => {
   await query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
@@ -22,6 +23,8 @@ const setup = async () => {
       console.log(`Admin account created for ${email}`);
     }
   }
+
+  await push.init();
 
   if (process.env.DEMO_MODE === 'true' && !(await classes.demo())) {
     await classes.create({

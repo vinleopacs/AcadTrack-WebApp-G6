@@ -55,6 +55,11 @@ const byCodeGroup = async (code, group, teacher) => map(await one(`
   SELECT * FROM MST_CLASS WHERE CODE = $1 AND GROUP_NO = $2 AND DEL_FLG = 0 AND ARCHIVED = 0 AND IS_DEMO = 0
   AND (TEACHER_ID IS NOT NULL) = $3 LIMIT 1`, [code, group, teacher]));
 
+const studentsStartingSoon = async (day, mins) => (await many(`
+  SELECT DISTINCT e.STUDENT_ID FROM TBL_ENROLLMENT e JOIN MST_CLASS c ON c.CLASS_ID = e.CLASS_ID
+  WHERE e.DEL_FLG = 0 AND c.DEL_FLG = 0 AND c.ARCHIVED = 0 AND c.TEACHER_ID IS NULL
+  AND ',' || c.DAYS || ',' LIKE '%,' || $1 || ',%' AND $2 >= c.START_MIN - 15 AND $2 < c.START_MIN`, [String(day), mins])).map(r => r.student_id);
+
 const demo = async () => map(await one('SELECT * FROM MST_CLASS WHERE IS_DEMO = 1 AND DEL_FLG = 0 LIMIT 1'));
 
 const joinCodeTaken = async code => !!(await one('SELECT 1 FROM MST_CLASS WHERE JOIN_CODE = $1', [code]));
@@ -151,5 +156,4 @@ const enrollments = async classIds => (classIds.length
 
 module.exports = {
   byId, forTeacher, forStudent, countForTeacher, overview, byJoinCode, byCodeGroup, demo, joinCodeTaken,
-  create, update, edit, setTeacher, setArchived, softDelete, unenroll, uninvite, request, hasRequest, dropRequest, requests, requestedBy, isInvited, setTimes, enroll, dropSchedule, invite, invitesFor, clearInvites, pending, isEnrolled, studentIds, enrollments, forClient
-};
+  create, update, edit, setTeacher, setArchived, softDelete, unenroll, uninvite, request, hasRequest, dropRequest, requests, requestedBy, isInvited, setTimes, enroll, dropSchedule, invite, invitesFor, clearInvites, pending, isEnrolled, studentIds, enrollments, forClient, studentsStartingSoon };

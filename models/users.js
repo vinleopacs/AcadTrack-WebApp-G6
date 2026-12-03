@@ -2,7 +2,7 @@ const { one, many, query } = require('./db');
 
 const SELECT = `
   SELECT u.USER_ID, u.NAME, u.EMAIL, u.PASSWORD_HASH, u.GOOGLE_ID, u.IS_ACTIVE, r.ROLE_NAME,
-    u.AVATAR IS NOT NULL AS HAS_AVATAR, u.AVATAR_DATE, u.THEME, u.ACCENT
+    u.AVATAR IS NOT NULL AS HAS_AVATAR, u.AVATAR_DATE, u.THEME, u.ACCENT, u.TERMS_DATE
   FROM MST_USERS u JOIN MST_ROLES r ON r.ROLE_ID = u.ROLE_ID
   WHERE u.DEL_FLG = 0`;
 
@@ -16,7 +16,8 @@ const map = r => r && {
   googleId: r.google_id,
   avatar: r.has_avatar ? `/api/users/${r.user_id}/avatar?v=${new Date(r.avatar_date).getTime()}` : null,
   theme: r.theme,
-  accent: r.accent
+  accent: r.accent,
+  termsAt: r.terms_date ? new Date(r.terms_date).toISOString() : null
 };
 
 const publicUser = u => u && { id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, avatar: u.avatar };
@@ -59,6 +60,8 @@ const avatar = async id => (await one('SELECT AVATAR FROM MST_USERS WHERE USER_I
 const setAvatar = (id, photo) =>
   query('UPDATE MST_USERS SET AVATAR = $2, AVATAR_DATE = now(), UPDATE_DATE = now() WHERE USER_ID = $1', [id, photo]);
 
+const acceptTerms = id => query('UPDATE MST_USERS SET TERMS_DATE = now() WHERE USER_ID = $1', [id]);
+
 const setLook = (id, theme, accent) =>
   query('UPDATE MST_USERS SET THEME = $2, ACCENT = $3, UPDATE_DATE = now() WHERE USER_ID = $1', [id, theme, accent]);
 
@@ -66,4 +69,4 @@ const countAdmins = async () => +(await one(`
   SELECT COUNT(*) AS n FROM MST_USERS u JOIN MST_ROLES r ON r.ROLE_ID = u.ROLE_ID
   WHERE u.DEL_FLG = 0 AND r.ROLE_NAME = 'Admin'`)).n;
 
-module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, setRole, toggle, avatar, setAvatar, setLook, countAdmins, publicUser };
+module.exports = { findById, findByEmail, findByGoogleId, findByIds, list, create, linkGoogle, setPassword, setResetToken, findByResetToken, setRole, toggle, avatar, setAvatar, setLook, acceptTerms, countAdmins, publicUser };
